@@ -1,0 +1,14 @@
+{
+  "name": "anrivontechx-whatsapp-gateway",
+  "version": "1.0.0",
+  "description": "Production Meta WhatsApp Business Cloud API Gateway & 24/7 Webhook Server for AnrivonTechX",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test index.test.js"
+  }
+}

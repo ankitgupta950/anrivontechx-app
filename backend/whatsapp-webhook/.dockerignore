@@ -1,0 +1,8 @@
+.env
+.env.*
+*.test.js
+*.key
+*.pem
+node_modules
+DEPLOY.md
+firebase-function.js

@@ -1,0 +1,336 @@
+{
+  "appName": "AnrivonTechX",
+  "database": "named-enterprise-firestore",
+  "currency": "INR",
+  "entities": {
+    "AdminRecord": {
+      "collection": "admins/{adminUid}",
+      "description": "Server-validated admin/staff registry for RBAC; no public registration.",
+      "fields": {
+        "email": "string",
+        "role": "enum(SUPER_ADMIN, STAFF)",
+        "grantedBy": "string",
+        "createdAt": "timestamp"
+      }
+    },
+    "Employee": {
+      "collection": "employees/{employeeId}",
+      "description": "ANRIVONTECHX internal team members for RBAC, project assignment, and CRM auto-assignment.",
+      "fields": {
+        "fullName": "string",
+        "email": "string",
+        "phone": "string",
+        "roleTitle": "string",
+        "department": "enum(ENGINEERING, DESIGN, AI_ML, SALES, SUPPORT, MANAGEMENT)",
+        "accessLevel": "enum(SUPER_ADMIN, STAFF, MEMBER)",
+        "linkedUid": "string",
+        "active": "boolean",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "UserProfile": {
+      "collection": "users/{userId}",
+      "description": "Authenticated client or admin profile with strict PII isolation.",
+      "fields": {
+        "userId": "string",
+        "fullName": "string",
+        "email": "string",
+        "companyName": "string",
+        "phone": "string",
+        "industry": "string",
+        "role": "enum(CLIENT, STAFF, SUPER_ADMIN)",
+        "accountStatus": "enum(ACTIVE, SUSPENDED)",
+        "consentAccepted": "boolean (optional)",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "Product": {
+      "collection": "products/{productId}",
+      "description": "Software products & solution packages priced in INR.",
+      "fields": {
+        "code": "string",
+        "name": "string",
+        "category": "string",
+        "tagline": "string",
+        "description": "string",
+        "features": "list<string>",
+        "monthlyPrice": "int",
+        "annualPrice": "int",
+        "oneTimePrice": "int",
+        "currency": "string (INR)",
+        "published": "boolean",
+        "featured": "boolean",
+        "demoTag": "boolean",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "PricingPlan": {
+      "collection": "pricing_plans/{planId}",
+      "description": "Editable indicative INR starting price packages.",
+      "fields": {
+        "name": "string",
+        "billingCycle": "enum(STARTING_FROM, ONE_TIME, MONTHLY, ANNUAL, CUSTOM)",
+        "priceInr": "int",
+        "currency": "string (INR)",
+        "subtitle": "string",
+        "highlights": "list<string>",
+        "popular": "boolean",
+        "published": "boolean",
+        "indicative": "boolean",
+        "demoTag": "boolean",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "Quotation": {
+      "collection": "quotations/{quotationId}",
+      "description": "Client INR estimate requests and admin-confirmed quotations.",
+      "fields": {
+        "userId": "string",
+        "clientName": "string",
+        "clientEmail": "string",
+        "clientPhone": "string",
+        "companyName": "string",
+        "selectedServices": "list<string>",
+        "requirements": "string",
+        "timeline": "string",
+        "estimatedAmountInr": "int",
+        "quotedAmountInr": "int",
+        "currency": "string (INR)",
+        "status": "enum(ESTIMATE_REQUESTED, UNDER_REVIEW, CONFIRMED_QUOTATION, REVISED, DECLINED)",
+        "adminNotes": "string",
+        "includesExclusionsAck": "boolean",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "Project": {
+      "collection": "projects/{projectId}",
+      "description": "Client software & AI projects with progress %, milestones, tasks, deliverables, comments, and delivery confirmation.",
+      "fields": {
+        "userId": "string",
+        "clientName": "string",
+        "title": "string",
+        "serviceType": "string",
+        "description": "string",
+        "status": "enum(PLANNING, IN_PROGRESS, REVIEW, DELIVERED, COMPLETED, ON_HOLD)",
+        "progressPercent": "int (0..100)",
+        "assignedTeam": "list<string>",
+        "leadAssignee": "string",
+        "startDate": "string",
+        "estimatedDeliveryDate": "string",
+        "budgetInr": "int",
+        "currency": "string (INR)",
+        "deliveryConfirmedByClient": "boolean",
+        "milestones": "list<map>",
+        "tasks": "list<map>",
+        "deliverables": "list<map>",
+        "comments": "list<map>",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "DemoRequest": {
+      "collection": "demo_requests/{requestId}",
+      "fields": {
+        "userId": "string",
+        "fullName": "string",
+        "email": "string",
+        "companyName": "string",
+        "phone": "string",
+        "productName": "string",
+        "preferredDate": "string",
+        "notes": "string",
+        "status": "enum(PENDING, SCHEDULED, COMPLETED, CANCELLED)",
+        "adminNotes": "string",
+        "demoTag": "boolean",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "Lead": {
+      "collection": "leads/{leadId}",
+      "description": "CRM leads with source tracking, follow-up reminders, assignment, and conversion tracking.",
+      "fields": {
+        "userId": "string",
+        "name": "string",
+        "email": "string",
+        "phone": "string",
+        "company": "string",
+        "subject": "string",
+        "message": "string",
+        "source": "enum(CONTACT_FORM, PRICING_INQUIRY, SERVICE_INQUIRY, QUOTATION_INQUIRY, AI_CHATBOT, ADMIN_MANUAL)",
+        "status": "enum(NEW, INTERESTED, PENDING, CONTACTED, QUALIFIED, CONVERTED, WON, REJECTED, LOST)",
+        "assignedTo": "string (optional)",
+        "followUpDate": "string (optional)",
+        "adminNotes": "string (optional)",
+        "demoTag": "boolean",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "Subscription": {
+      "collection": "subscriptions/{subscriptionId}",
+      "fields": {
+        "userId": "string",
+        "clientName": "string",
+        "productCode": "string",
+        "productName": "string",
+        "planName": "string",
+        "billingCycle": "enum(MONTHLY, ANNUAL, ONE_TIME, PROJECT)",
+        "amountInr": "int",
+        "currency": "string (INR)",
+        "status": "enum(ACTIVE, TRIAL, EXPIRED, CANCELLED)",
+        "renewalDate": "string",
+        "seatsCount": "int",
+        "demoTag": "boolean",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "Invoice": {
+      "collection": "invoices/{invoiceId}",
+      "description": "GST-ready INR invoices, payment records, receipts, and refund tracking.",
+      "fields": {
+        "userId": "string",
+        "invoiceNumber": "string",
+        "clientName": "string",
+        "productName": "string",
+        "amountInr": "int",
+        "currency": "string (INR)",
+        "status": "enum(PAID, DUE, OVERDUE, REFUNDED)",
+        "issuedDate": "string",
+        "dueDate": "string",
+        "subtotalInr": "int (optional)",
+        "gstRatePercent": "int (optional)",
+        "gstAmountInr": "int (optional)",
+        "sacCode": "string (optional)",
+        "clientGstin": "string (optional)",
+        "paymentMethod": "string (optional)",
+        "paymentReference": "string (optional)",
+        "paidAtDate": "string (optional)",
+        "receiptNumber": "string (optional)",
+        "refundStatus": "enum(NONE, REQUESTED, PROCESSED, REJECTED) (optional)",
+        "demoTag": "boolean",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "SupportTicket": {
+      "collection": "support_tickets/{ticketId}",
+      "fields": {
+        "userId": "string",
+        "clientName": "string",
+        "clientEmail": "string",
+        "productName": "string",
+        "subject": "string",
+        "description": "string",
+        "priority": "enum(LOW, MEDIUM, HIGH, URGENT)",
+        "status": "enum(OPEN, IN_PROGRESS, RESOLVED, CLOSED)",
+        "adminReply": "string",
+        "attachmentName": "string (optional)",
+        "attachmentUrl": "string (optional)",
+        "demoTag": "boolean",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "Notification": {
+      "collection": "notifications/{notificationId}",
+      "description": "Targeted user notifications and admin broadcast announcements.",
+      "fields": {
+        "userId": "string (uid or ALL_CLIENTS)",
+        "title": "string",
+        "body": "string",
+        "category": "enum(LEAD, PROJECT, INVOICE, PAYMENT, SUPPORT, ANNOUNCEMENT, QUOTATION)",
+        "read": "boolean",
+        "actionTarget": "string",
+        "createdAt": "timestamp"
+      }
+    },
+    "ActivityLog": {
+      "collection": "activity_logs/{logId}",
+      "description": "Append-only immutable audit log of critical platform actions.",
+      "fields": {
+        "actorUid": "string",
+        "actorEmail": "string",
+        "actorRole": "string",
+        "action": "string",
+        "targetCollection": "string",
+        "targetId": "string",
+        "summary": "string",
+        "createdAt": "timestamp"
+      }
+    },
+    "DeletionRequest": {
+      "collection": "deletion_requests/{requestId}",
+      "description": "Privacy compliance data deletion or account erasure requests.",
+      "fields": {
+        "userId": "string",
+        "email": "string",
+        "requestType": "enum(DATA_DELETION, ACCOUNT_DELETION)",
+        "reason": "string",
+        "status": "enum(SUBMITTED, IN_REVIEW, COMPLETED)",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "CompanySettings": {
+      "collection": "company_settings/{settingId}",
+      "documents": ["social_media", "site_content", "whatsapp_bot"]
+    },
+    "WhatsAppConversation": {
+      "collection": "whatsapp_conversations/{conversationId}",
+      "description": "Real Meta WhatsApp Business Cloud API customer threads with 24/7 AI auto-reply state, human takeover, and lead qualification.",
+      "fields": {
+        "phoneNumber": "string",
+        "customerName": "string",
+        "detectedLanguage": "enum(ENGLISH, HINDI, HINGLISH)",
+        "status": "enum(ACTIVE, HUMAN_TAKEOVER, RESOLVED)",
+        "aiAutoReplyEnabled": "boolean",
+        "unreadCount": "int",
+        "lastMessagePreview": "string",
+        "lastMessageRole": "enum(CUSTOMER, AI_BOT, HUMAN_AGENT)",
+        "projectRequirements": "string",
+        "leadCaptured": "boolean",
+        "linkedLeadId": "string",
+        "aiRepliesCount": "int",
+        "humanRepliesCount": "int",
+        "totalResponseLatencyMs": "int",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "WhatsAppMessage": {
+      "collection": "whatsapp_conversations/{conversationId}/messages/{messageId}",
+      "description": "Ordered WhatsApp messages for a customer conversation (customer, AI bot, or human takeover agent).",
+      "fields": {
+        "conversationId": "string",
+        "sender": "enum(CUSTOMER, AI_BOT, HUMAN_AGENT)",
+        "body": "string",
+        "detectedLanguage": "enum(ENGLISH, HINDI, HINGLISH)",
+        "deliveryStatus": "enum(RECEIVED, SENT_META_CLOUD, SAVED_CONFIG_PENDING, FAILED)",
+        "metaMessageId": "string",
+        "responseLatencyMs": "int",
+        "aiModelUsed": "string",
+        "createdAt": "timestamp"
+      }
+    },
+    "WhatsAppKnowledgeEntry": {
+      "collection": "whatsapp_knowledge_base/{entryId}",
+      "description": "Admin-managed company FAQs, service details, and INR pricing guidance injected into the WhatsApp AI prompt.",
+      "fields": {
+        "category": "enum(SERVICES, PRICING_INR, AI_CHATBOTS, SUPPORT, COMPANY_INFO, FAQ)",
+        "question": "string",
+        "answer": "string",
+        "keywords": "list<string>",
+        "active": "boolean",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    }
+  }
+}

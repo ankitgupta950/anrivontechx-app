@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">AnrivonTechX</string>
+    <string name="brand_wordmark">AnrivonTechX</string>
+    <string name="brand_tagline">Innovate • Build • Grow</string>
+    <string name="company_email">anrivontechx@gmail.com</string>
+    <string name="company_website">https://anrivontechx.com</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign Out</string>
+    <string name="auth_welcome_title">Sign in to AnrivonTechX</string>
+    <string name="auth_welcome_subtitle">Authenticate with your Google account to access your Client Portal, live INR quotations, AI Assistant, and authorized Admin tools.</string>
+    <string name="auth_checking_session">Checking Google session…</string>
+    <string name="auth_signing_in">Signing in with Google…</string>
+    <string name="auth_cancelled_notice">Sign-in was dismissed. Tap Sign in with Google whenever you are ready.</string>
+    <string name="auth_retry">Try Again</string>
+    <string name="auth_provider_badge">FIREBASE AUTH • GOOGLE IDENTITY</string>
+    <string name="cd_google_logo">Google account logo</string>
+    <string name="cd_account_menu">Open signed-in Google account menu</string>
+    <string name="cd_brand_logo">AnrivonTechX futuristic AR monogram logo</string>
+    <string name="cd_hero_banner">ANRIVONTECHX web development and AI solutions hero visual</string>
+    <string name="cd_ecosystem_visual">Modern web applications and AI chatbot platform illustration</string>
+    <string name="cd_navigate_back">Navigate back</string>
+</resources>

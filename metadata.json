@@ -1,0 +1,6 @@
+{
+  "name": "AnrivonTechX",
+  "description": "Official company app, client portal, and role-based admin dashboard for AnrivonTechX — Building Smart Digital Solutions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

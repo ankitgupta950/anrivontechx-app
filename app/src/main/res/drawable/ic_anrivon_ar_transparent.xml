@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+
+    <!-- Back half of tilted futuristic orbital ring (electric blue -> cyan) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M24,132 C10,104 42,58 96,42 C142,28 182,40 184,66"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="24"
+                android:startY="132"
+                android:endX="184"
+                android:endY="66"
+                android:type="linear">
+                <item android:color="#2563EB" android:offset="0.0" />
+                <item android:color="#06B6D4" android:offset="0.6" />
+                <item android:color="#00F0FF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Secondary subtle orbital halo arc -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M48,154 C96,174 166,144 176,96"
+        android:strokeAlpha="0.55"
+        android:strokeColor="#2563EB"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.5" />
+
+    <!-- Letter A (Left geometric wing + sharp futuristic apex + central horizontal bar) -->
+    <path
+        android:pathData="M44,142 L95,44 L108,44 L108,66 L97,66 L76,106 L104,106 L104,119 L69,119 L58,142 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="44"
+                android:startY="44"
+                android:endX="108"
+                android:endY="142"
+                android:type="linear">
+                <item android:color="#FFFFFF" android:offset="0.0" />
+                <item android:color="#E2E8F0" android:offset="0.55" />
+                <item android:color="#93C5FD" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Electric blue structural bevel accent on A -->
+    <path
+        android:fillColor="#2563EB"
+        android:fillAlpha="0.85"
+        android:pathData="M95,44 L101,44 L54,142 L44,142 Z" />
+
+    <!-- Letter R (Interconnected central spine + sculpted bowl + dynamic forward leg) -->
+    <path
+        android:pathData="M104,58 L136,58 C153,58 164,68 164,84 C164,97 156,106 143,109 L166,142 L149,142 L128,111 L118,111 L118,142 L104,142 Z M118,71 L118,98 L134,98 C144,98 150,92 150,84 C150,76 144,71 134,71 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="104"
+                android:startY="58"
+                android:endX="166"
+                android:endY="142"
+                android:type="linear">
+                <item android:color="#FFFFFF" android:offset="0.0" />
+                <item android:color="#E0F2FE" android:offset="0.55" />
+                <item android:color="#38BDF8" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Front glowing orbital swoosh crossing dynamically in front of AR -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M184,66 C188,96 150,140 94,154 C52,164 26,154 24,132"
+        android:strokeLineCap="round"
+        android:strokeWidth="6.5">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="184"
+                android:startY="66"
+                android:endX="24"
+                android:endY="132"
+                android:type="linear">
+                <item android:color="#00F0FF" android:offset="0.0" />
+                <item android:color="#06B6D4" android:offset="0.55" />
+                <item android:color="#2563EB" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Luminous metallic white specular highlight along front swoosh -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M178,74 C174,102 142,134 94,148"
+        android:strokeAlpha="0.82"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.0" />
+
+    <!-- Orbital energy sparkle nodes -->
+    <path
+        android:fillColor="#00F0FF"
+        android:pathData="M182,66 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M182,66 m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0" />
+</vector>
