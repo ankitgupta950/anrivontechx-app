@@ -74,7 +74,9 @@ import com.example.data.ProductItem
 import com.example.data.SiteContentConfig
 import com.example.data.SocialMediaConfig
 import com.example.data.formatInr
+import com.example.ui.components.AnalyticsBarChartCard
 import com.example.ui.components.BackendErrorCard
+import com.example.ui.components.BarChartEntry
 import com.example.ui.components.CompanyFooterSection
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.SaasCardSkeleton
@@ -84,8 +86,13 @@ import com.example.ui.components.SectionHeader
 import com.example.ui.components.saasInteractive
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.SaasCyan
+import com.example.ui.theme.SaasCyanGlow
 import com.example.ui.theme.SaasCyanLight
 import com.example.ui.theme.SaasGradients
+import com.example.ui.theme.SaasIndigo
+import com.example.ui.theme.SaasIndigoDeep
+import com.example.ui.theme.SaasMagenta
+import com.example.ui.theme.SaasPink
 import com.example.ui.theme.SaasPurple
 import com.example.ui.theme.SaasRoyalBlue
 import com.example.ui.theme.SaasRoyalBlueDeep
@@ -129,7 +136,9 @@ fun HomeScreen(
         val shortcutColumns = if (maxWidth >= 680.dp) 3 else 2
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("home_screen"),
             contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp)
         ) {
@@ -253,27 +262,50 @@ fun HomeScreen(
                         value = "${CompanyStaticContent.services.size}",
                         label = "Services",
                         accent = SaasRoyalBlue,
+                        secondaryAccent = SaasCyanGlow,
                         modifier = Modifier.weight(1f)
                     )
                     HeroStatTile(
                         value = "$quotationsCount",
                         label = "My Quotes",
                         accent = SaasPurple,
+                        secondaryAccent = SaasMagenta,
                         modifier = Modifier.weight(1f)
                     )
                     HeroStatTile(
                         value = "${projectsCount + activeSubscriptionsCount}",
                         label = "Projects",
                         accent = SaasCyan,
+                        secondaryAccent = SaasIndigo,
                         modifier = Modifier.weight(1f)
                     )
                     HeroStatTile(
                         value = "$openTicketsCount",
                         label = "Support",
-                        accent = StatusEmerald,
+                        accent = SaasPink,
+                        secondaryAccent = SaasMagenta,
                         modifier = Modifier.weight(1f)
                     )
                 }
+            }
+
+            // 2b. Interactive Live Workspace Activity Overview Chart (Strict Real Counts Only)
+            item {
+                val activeWorkItems = projectsCount + activeSubscriptionsCount
+                AnalyticsBarChartCard(
+                    title = "Live Workspace Telemetry",
+                    subtitle = "Tap any column to inspect real counts across your ANRIVONTECHX workspace.",
+                    entries = listOf(
+                        BarChartEntry("Services", CompanyStaticContent.services.size.toFloat(), "${CompanyStaticContent.services.size}"),
+                        BarChartEntry("Quotes", quotationsCount.toFloat(), "$quotationsCount"),
+                        BarChartEntry("Projects", activeWorkItems.toFloat(), "$activeWorkItems"),
+                        BarChartEntry("Demos", demoRequestsCount.toFloat(), "$demoRequestsCount"),
+                        BarChartEntry("Support", openTicketsCount.toFloat(), "$openTicketsCount"),
+                    ),
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .testTag("home_workspace_telemetry_chart")
+                )
             }
 
             // 3. Complete Platform Quick Access Hub (Responsive 2-col Mobile / 3-col Tablet & Desktop)
@@ -287,19 +319,19 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     val moduleShortcuts = buildList {
-                        add(ModuleTileData("AI Assistant", "Sales & Scope", Icons.Filled.AutoAwesome, onNavigateAiChat, "shortcut_ai_chat", accent = SaasPurple, highlight = !isAdmin))
-                        add(ModuleTileData("Get Quote (₹)", "INR Estimate", Icons.Filled.RequestQuote, onNavigateGetQuote, "shortcut_get_quote", accent = SaasRoyalBlue))
-                        add(ModuleTileData("INR Pricing", if (pricingPlans.isNotEmpty()) "${pricingPlans.size} Live Plans" else "Custom INR", Icons.Filled.CurrencyRupee, onNavigatePricing, "shortcut_pricing", accent = SaasCyan))
-                        add(ModuleTileData("Our Services", "8 Web & AI", Icons.Filled.Build, onNavigateServices, "shortcut_services", accent = SaasRoyalBlue))
-                        add(ModuleTileData("Products", "${products.size} Live", Icons.Filled.Apps, onNavigateProducts, "shortcut_products", accent = SaasPurple))
-                        add(ModuleTileData("Client Portal", "Projects & Bills", Icons.Filled.Dashboard, onNavigateClientPortal, "shortcut_portal", accent = SaasCyan))
-                        add(ModuleTileData("Book Demo", "$demoRequestsCount Booked", Icons.Filled.CalendarMonth, { onNavigateRequestDemo(null) }, "shortcut_demo", accent = SaasRoyalBlue))
-                        add(ModuleTileData("Support", "$openTicketsCount Open", Icons.Filled.SupportAgent, onNavigateSupport, "shortcut_support", accent = StatusEmerald))
-                        add(ModuleTileData("Portfolio", "Verified Work", Icons.Filled.Workspaces, onNavigatePortfolio, "shortcut_portfolio", accent = SaasPurple))
-                        add(ModuleTileData("About Us", "Honest Agency", Icons.Filled.Info, onNavigateAbout, "shortcut_about", accent = SaasCyan))
-                        add(ModuleTileData("Contact Us", "WhatsApp & Form", Icons.Filled.Email, onNavigateContact, "shortcut_contact", accent = SaasRoyalBlue))
+                        add(ModuleTileData("AI Assistant", "Sales & Scope", Icons.Filled.AutoAwesome, onNavigateAiChat, "shortcut_ai_chat", accent = SaasMagenta, secondaryAccent = SaasPink, highlight = !isAdmin))
+                        add(ModuleTileData("Get Quote (₹)", "INR Estimate", Icons.Filled.RequestQuote, onNavigateGetQuote, "shortcut_get_quote", accent = SaasIndigo, secondaryAccent = SaasPurple))
+                        add(ModuleTileData("INR Pricing", if (pricingPlans.isNotEmpty()) "${pricingPlans.size} Live Plans" else "Custom INR", Icons.Filled.CurrencyRupee, onNavigatePricing, "shortcut_pricing", accent = SaasCyan, secondaryAccent = SaasRoyalBlue))
+                        add(ModuleTileData("Our Services", "8 Web & AI", Icons.Filled.Build, onNavigateServices, "shortcut_services", accent = SaasRoyalBlue, secondaryAccent = SaasIndigo))
+                        add(ModuleTileData("Products", "${products.size} Live", Icons.Filled.Apps, onNavigateProducts, "shortcut_products", accent = SaasPurple, secondaryAccent = SaasPink))
+                        add(ModuleTileData("Client Portal", "Projects & Bills", Icons.Filled.Dashboard, onNavigateClientPortal, "shortcut_portal", accent = SaasCyan, secondaryAccent = SaasPurple))
+                        add(ModuleTileData("Book Demo", "$demoRequestsCount Booked", Icons.Filled.CalendarMonth, { onNavigateRequestDemo(null) }, "shortcut_demo", accent = SaasPink, secondaryAccent = SaasMagenta))
+                        add(ModuleTileData("Support", "$openTicketsCount Open", Icons.Filled.SupportAgent, onNavigateSupport, "shortcut_support", accent = StatusEmerald, secondaryAccent = SaasCyan))
+                        add(ModuleTileData("Portfolio", "Verified Work", Icons.Filled.Workspaces, onNavigatePortfolio, "shortcut_portfolio", accent = SaasPurple, secondaryAccent = SaasIndigo))
+                        add(ModuleTileData("About Us", "Honest Agency", Icons.Filled.Info, onNavigateAbout, "shortcut_about", accent = SaasCyan, secondaryAccent = SaasMagenta))
+                        add(ModuleTileData("Contact Us", "WhatsApp & Form", Icons.Filled.Email, onNavigateContact, "shortcut_contact", accent = SaasRoyalBlue, secondaryAccent = SaasPink))
                         if (isAdmin) {
-                            add(ModuleTileData("Admin Hub", "Control Plane", Icons.Filled.AdminPanelSettings, onNavigateAdmin, "shortcut_admin", accent = SaasPurple, highlight = true))
+                            add(ModuleTileData("Admin Hub", "Control Plane", Icons.Filled.AdminPanelSettings, onNavigateAdmin, "shortcut_admin", accent = SaasMagenta, secondaryAccent = SaasPink, highlight = true))
                         }
                     }
 
@@ -673,16 +705,23 @@ private fun HeroShowcaseBanner(
             .drawBehind {
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(SaasCyan.copy(alpha = 0.42f), Color.Transparent),
+                        colors = listOf(SaasCyanGlow.copy(alpha = 0.45f), Color.Transparent),
                         center = Offset(size.width * 0.92f, size.height * 0.14f),
                         radius = size.maxDimension * 0.52f
                     )
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(SaasPurple.copy(alpha = 0.55f), Color.Transparent),
-                        center = Offset(size.width * 0.78f, size.height * 0.88f),
-                        radius = size.maxDimension * 0.45f
+                        colors = listOf(SaasPink.copy(alpha = 0.48f), Color.Transparent),
+                        center = Offset(size.width * 0.80f, size.height * 0.88f),
+                        radius = size.maxDimension * 0.46f
+                    )
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(SaasMagenta.copy(alpha = 0.34f), Color.Transparent),
+                        center = Offset(size.width * 0.10f, size.height * 0.85f),
+                        radius = size.maxDimension * 0.40f
                     )
                 )
             }
@@ -703,10 +742,10 @@ private fun HeroShowcaseBanner(
             Surface(
                 shape = RoundedCornerShape(999.dp),
                 color = Color.White.copy(alpha = 0.16f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
+                border = BorderStroke(1.dp, Brush.linearGradient(listOf(SaasCyanLight.copy(alpha = 0.65f), SaasPink.copy(alpha = 0.55f))))
             ) {
                 Text(
-                    text = if (isAdmin) "ADMIN WORKSPACE • INDIA (INR)" else "ANRIVONTECHX • WEB & AI STARTUP",
+                    text = if (isAdmin) "ADMIN WORKSPACE • INDIA (INR)" else "ANRIVONTECHX • GLOBAL WEB & AI",
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White,
                     fontWeight = FontWeight.Bold,
@@ -720,6 +759,7 @@ private fun HeroShowcaseBanner(
                 text = heroHeadline.ifBlank { "Building Smart Digital Solutions." },
                 style = MaterialTheme.typography.headlineMedium,
                 color = Color.White,
+                fontWeight = FontWeight.ExtraBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -727,7 +767,7 @@ private fun HeroShowcaseBanner(
             Text(
                 text = "${strings.welcomePrefix} ${userName.substringBefore(' ').ifBlank { "Partner" }}. ${heroSubtitle.ifBlank { "Modern website development, AI-powered solutions, and transparent custom INR quotations." }}",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.9f),
+                color = Color.White.copy(alpha = 0.92f),
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
@@ -739,22 +779,22 @@ private fun HeroShowcaseBanner(
                     onClick = onGetQuote,
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White,
-                        contentColor = SaasRoyalBlueDeep
+                        containerColor = Color(0xFFF5F3FF),
+                        contentColor = SaasIndigoDeep
                     ),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 5.dp),
                     modifier = Modifier
                         .height(48.dp)
                         .testTag("hero_get_quote_btn")
                 ) {
-                    Text(strings.getCustomQuote, fontWeight = FontWeight.Bold)
+                    Text(strings.getCustomQuote, fontWeight = FontWeight.ExtraBold)
                 }
                 OutlinedButton(
                     onClick = onAskAi,
                     shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.6f)),
+                    border = BorderStroke(1.3.dp, SaasCyanLight.copy(alpha = 0.72f)),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = Color.White.copy(alpha = 0.1f),
+                        containerColor = SaasPink.copy(alpha = 0.24f),
                         contentColor = Color.White
                     ),
                     modifier = Modifier
@@ -768,7 +808,7 @@ private fun HeroShowcaseBanner(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(strings.askAiAssistant, fontWeight = FontWeight.SemiBold)
+                    Text(strings.askAiAssistant, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -780,11 +820,12 @@ private fun HeroStatTile(
     value: String,
     label: String,
     accent: Color,
+    secondaryAccent: Color = SaasMagenta,
     modifier: Modifier = Modifier
 ) {
     SaasGlassCard(
-        cornerRadius = 16.dp,
-        contentPadding = PaddingValues(vertical = 12.dp, horizontal = 8.dp),
+        cornerRadius = 18.dp,
+        contentPadding = PaddingValues(vertical = 13.dp, horizontal = 8.dp),
         modifier = modifier
     ) {
         Column(
@@ -793,17 +834,17 @@ private fun HeroStatTile(
         ) {
             Box(
                 modifier = Modifier
-                    .width(20.dp)
-                    .height(3.dp)
+                    .width(26.dp)
+                    .height(4.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(accent)
+                    .background(Brush.horizontalGradient(listOf(accent, secondaryAccent)))
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleLarge.copy(fontFamily = MonoFontFamily),
                 color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.ExtraBold
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
@@ -824,6 +865,7 @@ private data class ModuleTileData(
     val onClick: () -> Unit,
     val tag: String,
     val accent: Color = SaasRoyalBlue,
+    val secondaryAccent: Color = SaasPurple,
     val highlight: Boolean = false
 )
 
@@ -834,29 +876,39 @@ private fun ModuleShortcutCard(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val borderColor by animateColorAsState(
-        targetValue = when {
-            data.highlight -> Color.Transparent
-            isHovered -> data.accent.copy(alpha = 0.55f)
-            else -> MaterialTheme.colorScheme.outlineVariant
-        },
-        label = "shortcutBorder"
-    )
-    val shape = RoundedCornerShape(16.dp)
+    val borderBrush = if (data.highlight) {
+        Brush.linearGradient(listOf(SaasCyanLight.copy(alpha = 0.65f), Color.White.copy(alpha = 0.45f)))
+    } else {
+        Brush.linearGradient(
+            listOf(
+                data.accent.copy(alpha = if (isHovered) 0.78f else 0.36f),
+                data.secondaryAccent.copy(alpha = if (isHovered) 0.68f else 0.28f)
+            )
+        )
+    }
+    val shape = RoundedCornerShape(18.dp)
 
-    Card(
+    Surface(
         shape = shape,
-        colors = CardDefaults.cardColors(
-            containerColor = if (data.highlight) Color.Transparent else MaterialTheme.colorScheme.surface
-        ),
-        border = if (data.highlight) null else BorderStroke(1.dp, borderColor),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = if (data.highlight || isHovered) 5.dp else 1.5.dp
-        ),
+        color = Color.Transparent,
+        border = BorderStroke(1.1.dp, borderBrush),
+        shadowElevation = if (data.highlight || isHovered) 7.dp else 3.dp,
         modifier = modifier
             .saasInteractive(interactionSource)
             .clip(shape)
-            .then(if (data.highlight) Modifier.background(SaasGradients.primaryButton) else Modifier)
+            .background(
+                if (data.highlight) {
+                    SaasGradients.primaryButton
+                } else {
+                    Brush.linearGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                            data.accent.copy(alpha = 0.12f),
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)
+                        )
+                    )
+                }
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = androidx.compose.material3.ripple(
@@ -876,19 +928,19 @@ private fun ModuleShortcutCard(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(13.dp))
                     .background(
                         if (data.highlight) {
-                            Color.White.copy(alpha = 0.2f)
+                            Brush.linearGradient(listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.14f)))
                         } else {
-                            data.accent.copy(alpha = 0.12f)
+                            Brush.linearGradient(listOf(data.accent, data.secondaryAccent))
                         }
                     )
             ) {
                 Icon(
                     imageVector = data.icon,
                     contentDescription = null,
-                    tint = if (data.highlight) Color.White else data.accent,
+                    tint = Color.White,
                     modifier = Modifier.size(21.dp)
                 )
             }
@@ -905,7 +957,7 @@ private fun ModuleShortcutCard(
                 Text(
                     text = data.subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (data.highlight) Color.White.copy(alpha = 0.86f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (data.highlight) Color.White.copy(alpha = 0.88f) else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

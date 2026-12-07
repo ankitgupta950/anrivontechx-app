@@ -239,6 +239,17 @@ object FirebaseService {
         return WhatsAppRepository(db = firestore, auth = auth)
     }
 
+    /**
+     * Builds the Cloud Firestore repository for Official Team Appointments & Announcement Notifications.
+     */
+    fun createTeamAppointmentRepository(context: Context): TeamAppointmentRepository {
+        val initStatus = initialize(context)
+        if (initStatus is FirebaseConfigStatus.Error) {
+            throw IllegalStateException(initStatus.message)
+        }
+        return TeamAppointmentRepository(db = firestore, auth = auth)
+    }
+
     private fun fail(message: String): FirebaseConfigStatus.Error {
         val error = FirebaseConfigStatus.Error(message)
         _status.value = error

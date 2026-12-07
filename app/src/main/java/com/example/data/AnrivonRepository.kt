@@ -74,7 +74,10 @@ class AnrivonRepository(
         uid: String,
         displayName: String,
         email: String,
-        isAdmin: Boolean
+        isAdmin: Boolean,
+        phone: String = "",
+        authMethod: String = "GOOGLE",
+        phoneVerified: Boolean = false,
     ): Result<Unit> {
         val path = "users/$uid"
         return try {
@@ -83,17 +86,24 @@ class AnrivonRepository(
             val docRef = db.collection("users").document(uid)
             val snapshot = docRef.get().await()
             if (!snapshot.exists()) {
-                val safeName = displayName.trim().ifBlank { email.substringBefore('@').ifBlank { "User" } }.take(100)
+                val cleanPhone = phone.trim().take(30)
+                val safeAuthMethod = if (authMethod == "MOBILE_OTP") "MOBILE_OTP" else "GOOGLE"
+                val safeName = displayName.trim()
+                    .ifBlank { email.substringBefore('@') }
+                    .ifBlank { if (cleanPhone.isNotBlank()) "AnrivonTechX Member" else "User" }
+                    .take(100)
                 val safeEmail = email.trim().take(150)
                 val payload = mapOf(
                     "userId" to uid,
                     "fullName" to safeName,
                     "email" to safeEmail,
                     "companyName" to "",
-                    "phone" to "",
+                    "phone" to cleanPhone,
                     "industry" to "",
                     "role" to if (isAdmin) "SUPER_ADMIN" else "CLIENT",
                     "accountStatus" to "ACTIVE",
+                    "authMethod" to safeAuthMethod,
+                    "phoneVerified" to (phoneVerified && safeAuthMethod == "MOBILE_OTP" && cleanPhone.isNotBlank()),
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp(),
                 )

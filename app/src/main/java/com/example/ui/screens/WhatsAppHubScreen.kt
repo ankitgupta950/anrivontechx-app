@@ -219,23 +219,26 @@ fun WhatsAppHubScreen(
                     onDeleteKnowledge = viewModel::deleteKnowledgeEntry,
                 )
 
-                WhatsAppHubSubTab.META_CLOUD -> WhatsAppMetaCloudPane(
-                    configStatus = gatewayConfigStatus,
-                    savedGatewayUrl = botSettings.backendGatewayUrl,
-                    backendStatusState = backendStatusState,
-                    handshakeCheckState = handshakeCheckState,
-                    signatureCheckState = signatureCheckState,
-                    isBusy = isBusy,
-                    onSaveGatewayUrl = viewModel::saveBackendGatewayUrl,
-                    onTestConnection = { typedUrl -> viewModel.testBackendMetaConnection(typedUrl) },
-                    onVerifyHandshake = { mode, token, challenge, typedUrl ->
-                        viewModel.verifyWebhookHandshakeOnBackend(mode, token, challenge, typedUrl)
-                    },
-                    onVerifySignature = { payload, sig, typedUrl ->
-                        viewModel.verifyWebhookSignatureOnBackend(payload, sig, typedUrl)
-                    },
-                    onOpenWebhookIngest = { showWebhookIngestDialog = true },
-                )
+                WhatsAppHubSubTab.META_CLOUD -> {
+                    val hubContext = androidx.compose.ui.platform.LocalContext.current
+                    WhatsAppMetaCloudPane(
+                        configStatus = gatewayConfigStatus,
+                        savedGatewayUrl = botSettings.backendGatewayUrl,
+                        backendStatusState = backendStatusState,
+                        handshakeCheckState = handshakeCheckState,
+                        signatureCheckState = signatureCheckState,
+                        isBusy = isBusy,
+                        onSaveGatewayUrl = { url -> viewModel.saveBackendGatewayUrl(url, hubContext) },
+                        onTestConnection = { typedUrl -> viewModel.testBackendMetaConnection(typedUrl) },
+                        onVerifyHandshake = { mode, token, challenge, typedUrl ->
+                            viewModel.verifyWebhookHandshakeOnBackend(mode, token, challenge, typedUrl)
+                        },
+                        onVerifySignature = { payload, sig, typedUrl ->
+                            viewModel.verifyWebhookSignatureOnBackend(payload, sig, typedUrl)
+                        },
+                        onOpenWebhookIngest = { showWebhookIngestDialog = true },
+                    )
+                }
             }
         }
     }

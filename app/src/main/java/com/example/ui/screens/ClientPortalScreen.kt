@@ -39,7 +39,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material3.AlertDialog
@@ -70,26 +70,36 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.TableView
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.rememberCoroutineScope
 import com.example.data.AppLanguage
 import com.example.data.AppStrings
 import com.example.data.BusinessReportExporter
 import com.example.data.DeletionRequestItem
 import com.example.data.DemoRequestItem
+import com.example.data.GatewayDiagnosticReport
 import com.example.data.GstInvoicePdfGenerator
+import com.example.data.IndianMobileValidator
 import com.example.data.InvoiceItem
 import com.example.data.LeadItem
+import com.example.data.MobileOtpAuthClient
 import com.example.data.NotificationItem
+import com.example.data.OfficialAnnouncementItem
+import com.example.data.OtpSessionPreferences
 import com.example.data.ProductItem
 import com.example.data.ProjectItem
 import com.example.data.QuotationItem
 import com.example.data.SiteContentConfig
 import com.example.data.SubscriptionItem
 import com.example.data.SupportTicketItem
+import com.example.data.TeamAppointmentItem
 import com.example.data.ThemePreference
 import com.example.data.UserProfile
+import com.example.data.WhatsAppCloudApiClient
 import com.example.data.formatInr
 import com.example.data.formatInrStarting
 import com.example.ui.components.BackendErrorCard
@@ -103,8 +113,12 @@ import com.example.ui.components.StatusPill
 import com.example.ui.theme.AnrivonCyan
 import com.example.ui.theme.AnrivonNavy
 import com.example.ui.theme.MonoFontFamily
+import com.example.ui.theme.SaasCyanGlow
 import com.example.ui.theme.SaasCyanLight
 import com.example.ui.theme.SaasGradients
+import com.example.ui.theme.SaasMagenta
+import com.example.ui.theme.SaasPink
+import com.example.ui.theme.StatusAmber
 import com.example.ui.theme.StatusEmerald
 import kotlinx.coroutines.launch
 
@@ -112,6 +126,7 @@ enum class PortalSubTab(val label: String) {
     SOFTWARE("Projects"),
     QUOTATIONS("Quotations"),
     INVOICES("Invoices (₹)"),
+    ANNOUNCEMENTS("Announcements"),
     NOTIFICATIONS("Alerts"),
     SUPPORT("Support"),
     TRACKING("Demos & Leads"),
@@ -135,6 +150,10 @@ fun ClientPortalScreen(
     subscriptions: List<SubscriptionItem>,
     invoices: List<InvoiceItem>,
     notifications: List<NotificationItem>,
+    officialAnnouncements: List<OfficialAnnouncementItem> = emptyList(),
+    teamAppointments: List<TeamAppointmentItem> = emptyList(),
+    selectedAnnouncementId: String? = null,
+    onSelectAnnouncementId: (String?) -> Unit = {},
     tickets: List<SupportTicketItem>,
     demoRequests: List<DemoRequestItem>,
     leads: List<LeadItem>,
@@ -145,6 +164,7 @@ fun ClientPortalScreen(
     onConfirmProjectDelivery: (ProjectItem) -> Unit,
     onDeclineQuotation: (String) -> Unit,
     onMarkNotificationRead: (String) -> Unit,
+    onToggleNotificationRead: (String, Boolean) -> Unit = { id, read -> if (read) onMarkNotificationRead(id) },
     onMarkAllNotificationsRead: (List<String>) -> Unit = {},
     onCreateTicket: (String, String, String, String, String, String) -> Unit,
     onCloseTicket: (String) -> Unit,
@@ -520,7 +540,7 @@ fun ClientPortalScreen(
                             EmptyStateCard(
                                 title = if (invoices.isEmpty()) "No Invoices Yet" else strings.noResultsFilter,
                                 description = if (invoices.isEmpty()) "GST invoices and payment receipts will appear here once generated for your account." else "Try resetting your search or status filter.",
-                                icon = Icons.Filled.ReceiptLong
+                                icon = Icons.AutoMirrored.Filled.ReceiptLong
                             )
                         }
                     } else {
@@ -538,7 +558,7 @@ fun ClientPortalScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Icon(Icons.Filled.ReceiptLong, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                            Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                                             Text(inv.invoiceNumber, style = MaterialTheme.typography.titleSmall.copy(fontFamily = MonoFontFamily))
                                         }
                                         StatusPill(status = inv.status)
@@ -609,11 +629,25 @@ fun ClientPortalScreen(
                 }
             }
 
+            PortalSubTab.ANNOUNCEMENTS -> {
+                OfficialAnnouncementsPane(
+                    announcements = officialAnnouncements,
+                    approvedAppointments = teamAppointments,
+                    selectedAnnouncementId = selectedAnnouncementId,
+                    onSelectAnnouncementId = onSelectAnnouncementId
+                )
+            }
+
             PortalSubTab.NOTIFICATIONS -> {
                 NotificationsCenterPane(
                     notifications = notifications,
                     currentUserId = userId,
                     onMarkRead = onMarkNotificationRead,
+                    onToggleRead = onToggleNotificationRead,
+                    onOpenAnnouncement = { annId ->
+                        onSelectAnnouncementId(annId.ifBlank { null })
+                        onSelectSubTab(PortalSubTab.ANNOUNCEMENTS)
+                    },
                     onMarkAllRead = onMarkAllNotificationsRead
                 )
             }
@@ -884,10 +918,26 @@ private fun ProfileManagementPane(
     onSignOut: () -> Unit
 ) {
     val strings = AppStrings.current()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var fullName by rememberSaveable { mutableStateOf(userProfile?.fullName?.ifBlank { fallbackName } ?: fallbackName) }
     var companyName by rememberSaveable { mutableStateOf(userProfile?.companyName.orEmpty()) }
     var phone by rememberSaveable { mutableStateOf(userProfile?.phone.orEmpty()) }
     var industry by rememberSaveable { mutableStateOf(userProfile?.industry.orEmpty()) }
+
+    val isMobileOtpAccount = userProfile?.authMethod == "MOBILE_OTP" || userProfile?.userId?.startsWith("in91_") == true
+    val contactDisplay = userProfile?.email?.takeIf { it.isNotBlank() }
+        ?: fallbackEmail.takeIf { it.isNotBlank() }
+        ?: phone.takeIf { it.isNotBlank() }?.let { IndianMobileValidator.formatDisplay(it) }
+        ?: "AnrivonTechX Verified Member"
+
+    var gatewayDraft by rememberSaveable {
+        mutableStateOf(MobileOtpAuthClient.resolveEffectiveOtpBackendUrl(context = context))
+    }
+    var testingGateway by remember { mutableStateOf(false) }
+    var gatewayReport by remember { mutableStateOf<GatewayDiagnosticReport?>(null) }
+    var gatewayError by remember { mutableStateOf<String?>(null) }
+    var gatewaySavedNotice by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(userProfile) {
         if (userProfile != null) {
@@ -905,9 +955,9 @@ private fun ProfileManagementPane(
     ) {
         item {
             Card(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -919,31 +969,54 @@ private fun ProfileManagementPane(
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier.size(54.dp).background(Color.White.copy(alpha = 0.18f), CircleShape)
+                        modifier = Modifier
+                            .size(56.dp)
+                            .background(SaasGradients.pinkMagenta, CircleShape)
                     ) {
                         Icon(Icons.Filled.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
                     }
                     Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(fullName.ifBlank { fallbackName }, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.Bold)
-                        Text(userProfile?.email?.ifBlank { fallbackEmail } ?: fallbackEmail, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
-                        Spacer(modifier = Modifier.height(6.dp))
-                        StatusPill(status = if (isAdmin) "SUPER_ADMIN" else (userProfile?.role ?: "CLIENT"))
+                        Text(fullName.ifBlank { fallbackName.ifBlank { "AnrivonTechX Member" } }, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                        Text(contactDisplay, style = MaterialTheme.typography.bodySmall, color = SaasCyanLight)
+                        Spacer(modifier = Modifier.height(7.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            StatusPill(status = if (isAdmin) "SUPER_ADMIN" else (userProfile?.role ?: "CLIENT"))
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color.White.copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                ) {
+                                    Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = SaasCyanGlow, modifier = Modifier.size(12.dp))
+                                    Text(
+                                        text = if (isMobileOtpAccount) "+91 OTP Verified" else "Google Verified",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // Theme / Dark Mode Preference + Hindi/English Language Selector (Glassmorphic)
+        // Theme Preference + Hindi/English Language Selector (Glassmorphic)
         item {
             SaasGlassCard(
-                cornerRadius = 18.dp,
-                contentPadding = PaddingValues(16.dp),
+                cornerRadius = 20.dp,
+                contentPadding = PaddingValues(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.DarkMode, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Filled.DarkMode, contentDescription = null, tint = SaasMagenta, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(strings.appearanceTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     }
@@ -952,7 +1025,7 @@ private fun ProfileManagementPane(
                             FilterChip(
                                 selected = themePreference == mode,
                                 onClick = { onChangeTheme(mode) },
-                                label = { Text(mode.label) },
+                                label = { Text(mode.label, fontWeight = if (themePreference == mode) FontWeight.Bold else FontWeight.Medium) },
                                 modifier = Modifier.testTag("theme_mode_${mode.name.lowercase()}")
                             )
                         }
@@ -961,7 +1034,7 @@ private fun ProfileManagementPane(
                     Spacer(modifier = Modifier.height(2.dp))
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Translate, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Filled.Translate, contentDescription = null, tint = SaasCyanGlow, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Column {
                             Text(strings.languageSettingTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -982,18 +1055,163 @@ private fun ProfileManagementPane(
             }
         }
 
+        // Unified Backend Gateway & Mobile OTP Connectivity Center
         item {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            SaasGlassCard(
+                cornerRadius = 20.dp,
+                contentPadding = PaddingValues(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_gateway_status_card")
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Filled.Cloud, contentDescription = null, tint = SaasCyanGlow, modifier = Modifier.size(20.dp))
+                            Text("Backend Gateway & SMS OTP", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        }
+                        StatusPill(
+                            status = when {
+                                gatewayReport?.isOtpFullyReady == true -> "LIVE"
+                                gatewayDraft.isNotBlank() -> "CONFIGURED"
+                                else -> "NOT LIVE"
+                            }
+                        )
+                    }
+                    Text(
+                        text = "Connect your deployed Cloud Run or Firebase Functions HTTPS URL to power real +91 SMS OTP authentication and WhatsApp Cloud API.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = gatewayDraft,
+                        onValueChange = {
+                            gatewayDraft = it
+                            gatewaySavedNotice = null
+                            gatewayError = null
+                        },
+                        label = { Text("HTTPS Backend Gateway URL") },
+                        placeholder = { Text("https://anrivontechx-gateway-xxxx.run.app") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("profile_gateway_url_input")
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = {
+                                WhatsAppCloudApiClient.validateGatewayBaseUrl(gatewayDraft).fold(
+                                    onSuccess = { cleanUrl ->
+                                        OtpSessionPreferences.saveGatewayBaseUrl(context, cleanUrl)
+                                        gatewayDraft = cleanUrl
+                                        gatewayError = null
+                                        gatewaySavedNotice = "Saved public HTTPS gateway URL."
+                                    },
+                                    onFailure = { err ->
+                                        gatewaySavedNotice = null
+                                        gatewayError = err.localizedMessage
+                                    }
+                                )
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("profile_gateway_save_btn")
+                        ) {
+                            Text("Save URL", fontWeight = FontWeight.SemiBold)
+                        }
+                        SaasGradientButton(
+                            text = "Test Live",
+                            loading = testingGateway,
+                            onClick = {
+                                if (testingGateway) return@SaasGradientButton
+                                scope.launch {
+                                    testingGateway = true
+                                    gatewayReport = null
+                                    gatewayError = null
+                                    gatewaySavedNotice = null
+                                    MobileOtpAuthClient.runGatewayConnectivityCheck(gatewayDraft).fold(
+                                        onSuccess = { report ->
+                                            gatewayReport = report
+                                            OtpSessionPreferences.saveGatewayBaseUrl(context, report.gatewayBaseUrl)
+                                            gatewayDraft = report.gatewayBaseUrl
+                                        },
+                                        onFailure = { err ->
+                                            gatewayError = err.localizedMessage
+                                                ?: "Unable to reach the backend gateway."
+                                        }
+                                    )
+                                    testingGateway = false
+                                }
+                            },
+                            brush = SaasGradients.cyanIndigo,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("profile_gateway_test_btn")
+                        )
+                    }
+                    if (!gatewaySavedNotice.isNullOrBlank()) {
+                        Text(gatewaySavedNotice.orEmpty(), style = MaterialTheme.typography.labelSmall, color = StatusEmerald, fontWeight = FontWeight.SemiBold)
+                    }
+                    val report = gatewayReport
+                    if (report != null) {
+                        val tone = if (report.isOtpFullyReady) StatusEmerald else StatusAmber
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = tone.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, tone.copy(alpha = 0.40f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = if (report.isOtpFullyReady) {
+                                        "ONLINE (${report.latencyMs}ms) • Provider: ${report.otpStatus?.activeProvider} • Signer Ready"
+                                    } else {
+                                        "HEALTH OK (${report.latencyMs}ms) • Missing Server Variables"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = tone,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                if (report.missingServerVars.isNotEmpty()) {
+                                    Text(
+                                        text = report.missingServerVars.joinToString("\n• ", prefix = "• "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (!gatewayError.isNullOrBlank()) {
+                        Text(gatewayError.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+
+        item {
+            SaasGlassCard(
+                cornerRadius = 20.dp,
+                contentPadding = PaddingValues(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Organization Profile", style = MaterialTheme.typography.titleMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Organization Profile", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     OutlinedTextField(value = fullName, onValueChange = { fullName = it }, label = { Text("Full Name") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("profile_name_input"))
                     OutlinedTextField(value = companyName, onValueChange = { companyName = it }, label = { Text("Company / Business Name") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("profile_company_input"))
-                    OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Phone / WhatsApp") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = { if (!isMobileOtpAccount) phone = it },
+                        readOnly = isMobileOtpAccount,
+                        label = { Text(if (isMobileOtpAccount) "Verified Mobile (+91)" else "Phone / WhatsApp") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     OutlinedTextField(value = industry, onValueChange = { industry = it }, label = { Text("Industry Vertical") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     SaasGradientButton(
                         text = "Save Profile Changes",

@@ -12,9 +12,9 @@ import androidx.core.content.ContextCompat
 import com.example.R
 
 enum class ThemePreference(val label: String) {
-    SYSTEM("System"),
-    LIGHT("Light"),
-    DARK("Dark")
+    SYSTEM("Auto"),
+    LIGHT("Aurora Prism"),
+    DARK("Cosmic Aurora")
 }
 
 object ThemePreferences {
@@ -23,8 +23,8 @@ object ThemePreferences {
 
     fun load(context: Context): ThemePreference {
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-        val saved = prefs.getString(KEY_THEME, ThemePreference.SYSTEM.name)
-        return ThemePreference.entries.firstOrNull { it.name == saved } ?: ThemePreference.SYSTEM
+        val saved = prefs.getString(KEY_THEME, ThemePreference.DARK.name)
+        return ThemePreference.entries.firstOrNull { it.name == saved } ?: ThemePreference.DARK
     }
 
     fun save(context: Context, mode: ThemePreference) {

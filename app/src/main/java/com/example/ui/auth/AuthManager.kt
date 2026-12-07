@@ -14,6 +14,8 @@ import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.example.data.FirebaseConfigStatus
 import com.example.data.FirebaseService
+import com.example.data.OtpSessionPreferences
+import com.example.data.OtpVerifyResponse
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -119,6 +121,7 @@ fun attemptAutoSignIn(
                 FirebaseService.auth.signInWithCredential(
                     GoogleAuthProvider.getCredential(token, null)
                 ).await()
+                OtpSessionPreferences.saveGoogleSession(context)
                 onAuthSuccess()
             } else {
                 onUnauthenticated()
@@ -174,6 +177,7 @@ fun onGoogleSignInClicked(
                 FirebaseService.auth.signInWithCredential(
                     GoogleAuthProvider.getCredential(token, null)
                 ).await()
+                OtpSessionPreferences.saveGoogleSession(context)
                 onAuthSuccess()
             } else {
                 onAuthError("Unexpected credential type received from Credential Manager.")
@@ -191,12 +195,56 @@ fun onGoogleSignInClicked(
 }
 
 /**
- * 3. Crash-safe Sign-Out flow: clears Credential Manager state BEFORE signing out of Firebase Auth,
- * inside `NonCancellable` so UI unmount does not abort credential cleanup.
+ * 3. Production Indian (+91) Mobile Number OTP Session Sign-In using a real server-minted
+ * RS256 Firebase Auth Custom Token (`signInWithCustomToken`).
+ * Maintains a persistent Firebase Auth session across app restarts and integrates seamlessly
+ * with Cloud Firestore Security Rules (`request.auth.uid`, `phone_verified`, `phone_number`).
+ */
+fun signInWithMobileOtpCustomToken(
+    context: Context,
+    verifyResult: OtpVerifyResponse,
+    optionalFullName: String,
+    onAuthSuccess: () -> Unit,
+    onAuthError: (String) -> Unit,
+    scope: CoroutineScope,
+) {
+    val initStatus = FirebaseService.initialize(context)
+    if (initStatus is FirebaseConfigStatus.Error) {
+        onAuthError(initStatus.message)
+        return
+    }
+    if (verifyResult.customToken.isBlank()) {
+        onAuthError("Missing Firebase session token from OTP verification server.")
+        return
+    }
+
+    scope.launch {
+        try {
+            OtpSessionPreferences.saveMobileOtpSession(
+                context = context,
+                verifiedPhoneE164 = verifyResult.phoneNumber,
+                optionalDisplayName = optionalFullName,
+            )
+            FirebaseService.auth.signInWithCustomToken(verifyResult.customToken).await()
+            onAuthSuccess()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("Auth", "Mobile OTP Firebase Custom Token sign-in failed", e)
+            OtpSessionPreferences.clearSession(context)
+            onAuthError(mapGoogleAuthError(e))
+        }
+    }
+}
+
+/**
+ * 4. Crash-safe Sign-Out flow: clears Credential Manager state and non-secret OTP session metadata
+ * BEFORE signing out of Firebase Auth, inside `NonCancellable` so UI unmount does not abort cleanup.
  */
 fun signOutUser(
     credentialManager: CredentialManager,
     scope: CoroutineScope,
+    context: Context? = null,
     onSignOutComplete: () -> Unit = {}
 ) {
     scope.launch {
@@ -206,6 +254,9 @@ fun signOutUser(
             } catch (e: Exception) {
                 Log.w("Auth", "Failed to clear credential state: ${e.message}")
             } finally {
+                if (context != null) {
+                    OtpSessionPreferences.clearSession(context)
+                }
                 if (FirebaseService.isReady) {
                     FirebaseService.auth.signOut()
                 }

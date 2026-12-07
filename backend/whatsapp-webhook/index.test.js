@@ -489,3 +489,196 @@ test("GET /api/whatsapp/status lists exact missingSecrets and metaConnected=fals
   assert.ok(data.metaError.includes("WHATSAPP_CLOUD_ACCESS_TOKEN"));
 });
 
+test("Mobile (+91) OTP Auth: validates Indian numbers, blocks unconfigured SMS provider (zero demo OTPs), enforces 60s cooldown, 5-attempt lockout, 5m expiry, anti-replay, and mints real RS256 Firebase Custom Tokens", async () => {
+  const crypto = require("node:crypto");
+  const {
+    normalizeIndianMobileNumber,
+    deriveDeterministicPhoneUid,
+    createOtpAuthEngine,
+  } = require("./otp-auth");
+
+  // 1. Indian (+91) mobile number normalization & strict 6-9 series validation
+  const norm = normalizeIndianMobileNumber("+91 98765-43210");
+  assert.equal(norm.e164, "+919876543210");
+  assert.equal(norm.digits10, "9876543210");
+  assert.equal(norm.masked, "+91 ••••• •3210");
+  assert.equal(deriveDeterministicPhoneUid(norm.digits10), "in91_9876543210");
+  assert.throws(() => normalizeIndianMobileNumber("1234567890"), /INVALID_INDIAN_MOBILE|valid 10-digit/);
+  assert.throws(() => normalizeIndianMobileNumber("+1 555 234 5678"), /INVALID_INDIAN_MOBILE|valid 10-digit/);
+
+  // 2. Unconfigured SMS provider MUST fail with 503 OTP_PROVIDER_NOT_CONFIGURED (never fake/demo OTP)
+  const unconfiguredEngine = createOtpAuthEngine({
+    getOtpConfig: () => ({ smsProvider: "", otpHashPepper: "test-pepper", firebaseServiceAccount: null }),
+  });
+  assert.equal(unconfiguredEngine.getStatus().readyForProductionOtp, false);
+  await assert.rejects(
+    () => unconfiguredEngine.sendOtp({ phoneNumber: "+919876543210", clientIp: "203.0.113.1" }),
+    (err) => err.statusCode === 503 && err.code === "OTP_PROVIDER_NOT_CONFIGURED"
+  );
+
+  // 3. Full lifecycle with real ephemeral RSA-2048 keypair (verifying genuine RS256 Firebase Custom Token)
+  const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: "spki", format: "pem" },
+    privateKeyEncoding: { type: "pkcs8", format: "pem" },
+  });
+  let currentNow = 1_780_000_000_000;
+  let lastDispatchedOtp = "";
+  const testOtpConfig = {
+    smsProvider: "MSG91",
+    msg91AuthKey: "real-msg91-key-value",
+    msg91TemplateId: "tmpl_anrivon_otp_01",
+    otpHashPepper: "unit-test-pepper-32bytes",
+    firebaseServiceAccount: {
+      clientEmail: "firebase-adminsdk@anrivontechx.iam.gserviceaccount.com",
+      privateKey,
+      projectId: "anrivontechx",
+    },
+  };
+
+  const handler = createRequestHandler({
+    config: TEST_CONFIG,
+    otpConfig: testOtpConfig,
+    otpNowFn: () => currentNow,
+    smsDispatcher: async ({ phone, otp }) => {
+      assert.match(otp, /^\d{6}$/);
+      assert.equal(phone.e164.startsWith("+91"), true);
+      lastDispatchedOtp = otp;
+      return { provider: "MSG91", providerRequestId: "msg91_req_01" };
+    },
+  });
+
+  async function invokeJson(method, path, bodyObj) {
+    let statusCode = 0;
+    let bodyText = "";
+    const raw = bodyObj ? Buffer.from(JSON.stringify(bodyObj), "utf8") : undefined;
+    await handler(
+      {
+        method,
+        url: path,
+        headers: {
+          "content-type": "application/json",
+          "x-forwarded-for": "198.51.100.42",
+        },
+        rawBody: raw,
+      },
+      {
+        setHeader: () => {},
+        set statusCode(c) { statusCode = c; },
+        end: (chunk) => { bodyText = String(chunk || ""); },
+      }
+    );
+    return { statusCode, data: JSON.parse(bodyText) };
+  }
+
+  // Status reports ready with zero secrets leaked
+  const statusRes = await invokeJson("GET", "/api/auth/otp/status");
+  assert.equal(statusRes.statusCode, 200);
+  assert.equal(statusRes.data.readyForProductionOtp, true);
+  assert.equal(statusRes.data.providerName, "MSG91");
+  assert.equal(statusRes.data.resendCooldownSeconds, 60);
+
+  // Send OTP succeeds (never returns OTP in JSON)
+  const send1 = await invokeJson("POST", "/api/auth/otp/send", { phoneNumber: "+91 98765 43210" });
+  assert.equal(send1.statusCode, 200);
+  assert.equal(send1.data.ok, true);
+  assert.equal(send1.data.otp, undefined);
+  assert.equal(send1.data.expiresInSeconds, 300);
+  assert.equal(send1.data.resendCooldownSeconds, 60);
+  const firstOtp = lastDispatchedOtp;
+
+  // Immediate resend blocked by 60-second cooldown
+  currentNow += 15_000;
+  const cooldownRes = await invokeJson("POST", "/api/auth/otp/send", { phoneNumber: "9876543210" });
+  assert.equal(cooldownRes.statusCode, 429);
+  assert.equal(cooldownRes.data.code, "OTP_COOLDOWN_ACTIVE");
+  assert.equal(cooldownRes.data.retryAfterSeconds, 45);
+
+  // Wrong OTP decrements remainingAttempts, then 5th wrong attempt locks & invalidates challenge
+  const wrongOtp = firstOtp === "123456" ? "654321" : "123456";
+  for (let i = 1; i <= 4; i++) {
+    const bad = await invokeJson("POST", "/api/auth/otp/verify", {
+      challengeId: send1.data.challengeId,
+      phoneNumber: "+919876543210",
+      otp: wrongOtp,
+    });
+    assert.equal(bad.statusCode, 401);
+    assert.equal(bad.data.code, "OTP_INVALID_CODE");
+    assert.equal(bad.data.remainingAttempts, 5 - i);
+  }
+  const locked = await invokeJson("POST", "/api/auth/otp/verify", {
+    challengeId: send1.data.challengeId,
+    phoneNumber: "+919876543210",
+    otp: wrongOtp,
+  });
+  assert.equal(locked.statusCode, 429);
+  assert.equal(locked.data.code, "OTP_MAX_ATTEMPTS_EXCEEDED");
+
+  // Wait out cooldown -> resend fresh OTP -> test 5-minute expiry
+  currentNow += 50_000;
+  const send2 = await invokeJson("POST", "/api/auth/otp/send", { phoneNumber: "+919876543210" });
+  assert.equal(send2.statusCode, 200);
+  const expiredOtp = lastDispatchedOtp;
+  currentNow += 301_000; // > 5 minutes
+  const expRes = await invokeJson("POST", "/api/auth/otp/verify", {
+    challengeId: send2.data.challengeId,
+    phoneNumber: "+919876543210",
+    otp: expiredOtp,
+  });
+  assert.equal(expRes.statusCode, 401);
+  assert.equal(expRes.data.code, "OTP_EXPIRED");
+
+  // Fresh send -> verify succeeds -> returns real RS256 Firebase Custom Token & auto-registers new user
+  const send3 = await invokeJson("POST", "/api/auth/otp/send", { phoneNumber: "+919876543210" });
+  assert.equal(send3.statusCode, 200);
+  const validOtp = lastDispatchedOtp;
+  const verifyOk = await invokeJson("POST", "/api/auth/otp/verify", {
+    challengeId: send3.data.challengeId,
+    phoneNumber: "+919876543210",
+    otp: validOtp,
+  });
+  assert.equal(verifyOk.statusCode, 200);
+  assert.equal(verifyOk.data.ok, true);
+  assert.equal(verifyOk.data.uid, "in91_9876543210");
+  assert.equal(verifyOk.data.isNewUser, true);
+  assert.equal(verifyOk.data.authMethod, "MOBILE_OTP");
+
+  // Cryptographically verify the RS256 Firebase Custom Token signature and payload claims
+  const jwtParts = String(verifyOk.data.customToken).split(".");
+  assert.equal(jwtParts.length, 3);
+  const verifier = crypto.createVerify("RSA-SHA256");
+  verifier.update(`${jwtParts[0]}.${jwtParts[1]}`);
+  verifier.end();
+  const sigBuf = Buffer.from(jwtParts[2].replace(/-/g, "+").replace(/_/g, "/"), "base64");
+  assert.equal(verifier.verify(publicKey, sigBuf), true);
+  const jwtPayload = JSON.parse(
+    Buffer.from(jwtParts[1].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8")
+  );
+  assert.equal(jwtPayload.uid, "in91_9876543210");
+  assert.equal(jwtPayload.claims.phone_number, "+919876543210");
+  assert.equal(jwtPayload.claims.phone_verified, true);
+  assert.equal(jwtPayload.claims.auth_method, "MOBILE_OTP");
+
+  // Single-use anti-replay: reusing the same verified OTP MUST fail
+  const replayRes = await invokeJson("POST", "/api/auth/otp/verify", {
+    challengeId: send3.data.challengeId,
+    phoneNumber: "+919876543210",
+    otp: validOtp,
+  });
+  assert.equal(replayRes.statusCode, 401);
+
+  // Returning user login: same phone logs into same UID with isNewUser === false
+  currentNow += 65_000;
+  const send4 = await invokeJson("POST", "/api/auth/otp/send", { phoneNumber: "+919876543210" });
+  assert.equal(send4.statusCode, 200);
+  const returningVerify = await invokeJson("POST", "/api/auth/otp/verify", {
+    challengeId: send4.data.challengeId,
+    phoneNumber: "+919876543210",
+    otp: lastDispatchedOtp,
+  });
+  assert.equal(returningVerify.statusCode, 200);
+  assert.equal(returningVerify.data.uid, "in91_9876543210");
+  assert.equal(returningVerify.data.isNewUser, false);
+});
+
+

@@ -4,48 +4,64 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 // ============================================================================
-// ANRIVONTECHX Premium SaaS Design System
-// Royal Blue (#2563EB) • Electric Purple (#7C3AED) • Cyan (#06B6D4) • Soft Light (#F8FAFC)
+// ANRIVONTECHX International Tech Platform Design System
+// Purple (#7C3AED) • Royal Blue (#2563EB) • Neon Cyan (#06B6D4)
+// Deep Indigo (#4F46E5) • Hot Pink (#EC4899) • Electric Magenta (#D946EF)
+// Zero Plain White Theme — Cosmic Aurora Dark & Aurora Prism Modes
 // ============================================================================
 
 val SaasRoyalBlue = Color(0xFF2563EB)
 val SaasRoyalBlueDark = Color(0xFF1D4ED8)
 val SaasRoyalBlueDeep = Color(0xFF1E3A8A)
-val SaasRoyalBlueSoft = Color(0xFFEFF6FF)
+val SaasRoyalBlueSoft = Color(0xFFDBEAFE)
+
+val SaasIndigo = Color(0xFF4F46E5)
+val SaasIndigoDeep = Color(0xFF1E1B4B)
+val SaasIndigoSoft = Color(0xFFE0E7FF)
 
 val SaasPurple = Color(0xFF7C3AED)
 val SaasPurpleDark = Color(0xFF6D28D9)
-val SaasPurpleSoft = Color(0xFFF5F3FF)
+val SaasViolet = Color(0xFF9333EA)
+val SaasPurpleSoft = Color(0xFFEDE9FE)
 
 val SaasCyan = Color(0xFF06B6D4)
 val SaasCyanDeep = Color(0xFF0891B2)
+val SaasCyanGlow = Color(0xFF22D3EE)
 val SaasCyanLight = Color(0xFFA5F3FC)
-val SaasCyanSoft = Color(0xFFECFEFF)
+val SaasCyanSoft = Color(0xFFCFFAFE)
 
-// Light Mode Surfaces (Clean SaaS #F8FAFC + Pure White Cards)
-val SaasBgLight = Color(0xFFF8FAFC)
-val SaasSurfaceLight = Color(0xFFFFFFFF)
-val SaasSurfaceMuted = Color(0xFFF1F5F9)
-val SaasBorderLight = Color(0xFFE2E8F0)
-val SaasTextPrimary = Color(0xFF0F172A)
-val SaasTextSecondary = Color(0xFF475569)
+val SaasPink = Color(0xFFEC4899)
+val SaasPinkDeep = Color(0xFFDB2777)
+val SaasPinkSoft = Color(0xFFFCE7F3)
 
-// Deep Ink for Dark Hero/Footer Accents
-val SaasSlate950 = Color(0xFF090D1F)
-val SaasSlate900 = Color(0xFF0F172A)
-val SaasSlate800 = Color(0xFF1E293B)
+val SaasMagenta = Color(0xFFD946EF)
+val SaasMagentaDeep = Color(0xFFA21CAF)
+val SaasMagentaSoft = Color(0xFFFAE8FF)
 
-// Dark Mode Surfaces (Rich Midnight Indigo-Slate)
-val AnrivonDarkBg = Color(0xFF090D1F)
-val AnrivonDarkSurface = Color(0xFF11182F)
-val AnrivonDarkSurfaceVariant = Color(0xFF1A2444)
-val AnrivonDarkBorder = Color(0xFF28355C)
-val AnrivonDarkTextPrimary = Color(0xFFF8FAFC)
-val AnrivonDarkTextSecondary = Color(0xFF94A3B8)
+// Aurora Prism Surfaces (Vibrant Iridescent Lavender-Indigo Glass — Zero Plain White)
+val SaasBgLight = Color(0xFFE6E2FF)
+val SaasSurfaceLight = Color(0xFFF2ECFF)
+val SaasSurfaceMuted = Color(0xFFE0D7FF)
+val SaasBorderLight = Color(0xFFC4B5FD)
+val SaasTextPrimary = Color(0xFF130F3A)
+val SaasTextSecondary = Color(0xFF433878)
 
-// Semantic Brand Token Aliases (keeps all existing screen references seamlessly aligned)
-val AnrivonNavy = SaasRoyalBlue
-val AnrivonNavyLight = SaasRoyalBlueDark
+// Deep Cosmic Ink for Hero / Sidebar / Footer Accents
+val SaasSlate950 = Color(0xFF07071E)
+val SaasSlate900 = Color(0xFF0E0D2E)
+val SaasSlate800 = Color(0xFF1A174A)
+
+// Cosmic Aurora Dark Surfaces (Default International Tech Theme)
+val AnrivonDarkBg = Color(0xFF07071E)
+val AnrivonDarkSurface = Color(0xFF121138)
+val AnrivonDarkSurfaceVariant = Color(0xFF1D1A52)
+val AnrivonDarkBorder = Color(0xFF3E388C)
+val AnrivonDarkTextPrimary = Color(0xFFF5F3FF)
+val AnrivonDarkTextSecondary = Color(0xFFC4B5FD)
+
+// Semantic Brand Token Aliases (keeps all existing screen references aligned)
+val AnrivonNavy = SaasIndigo
+val AnrivonNavyLight = SaasRoyalBlue
 val AnrivonSlateNavy = SaasPurple
 val AnrivonCyan = SaasCyan
 val AnrivonCyanDeep = SaasCyanDeep
@@ -59,39 +75,54 @@ val AnrivonTextPrimary = SaasTextPrimary
 val AnrivonTextSecondary = SaasTextSecondary
 
 // Semantic Status Tokens
-val StatusEmerald = Color(0xFF059669)
-val StatusEmeraldBg = Color(0xFFECFDF5)
-val StatusAmber = Color(0xFFD97706)
-val StatusAmberBg = Color(0xFFFFFBEB)
-val StatusRose = Color(0xFFE11D48)
-val StatusRoseBg = Color(0xFFFFF1F2)
-val StatusIndigo = Color(0xFF4F46E5)
-val StatusIndigoBg = Color(0xFFEEF2FF)
+val StatusEmerald = Color(0xFF10B981)
+val StatusEmeraldBg = Color(0xFF064E3B)
+val StatusAmber = Color(0xFFF59E0B)
+val StatusAmberBg = Color(0xFF78350F)
+val StatusRose = Color(0xFFF43F5E)
+val StatusRoseBg = Color(0xFF881337)
+val StatusIndigo = Color(0xFF818CF8)
+val StatusIndigoBg = Color(0xFF312E81)
 
-// Signature Premium SaaS Gradient Brushes
+// Signature International Tech Gradient Brushes
 object SaasGradients {
     val primaryButton = Brush.linearGradient(
-        colors = listOf(SaasRoyalBlue, SaasPurple)
+        colors = listOf(SaasIndigo, SaasPurple, SaasPink)
     )
     val brandTri = Brush.linearGradient(
-        colors = listOf(SaasRoyalBlue, SaasPurple, SaasCyan)
+        colors = listOf(SaasCyan, SaasRoyalBlue, SaasPurple, SaasMagenta)
     )
     val heroCard = Brush.linearGradient(
-        colors = listOf(SaasRoyalBlueDeep, SaasRoyalBlue, SaasPurple)
+        colors = listOf(Color(0xFF1E1B4B), SaasIndigo, SaasPurple, SaasMagentaDeep)
     )
     val darkHeroBackdrop = Brush.verticalGradient(
-        colors = listOf(SaasSlate950, Color(0xFF131D47), Color(0xFF1E1B4B))
+        colors = listOf(Color(0xFF06061C), Color(0xFF120D3C), Color(0xFF230E4D))
+    )
+    val auroraDarkBackdrop = Brush.verticalGradient(
+        colors = listOf(Color(0xFF06061B), Color(0xFF0E0B2F), Color(0xFF180C3D))
+    )
+    val auroraPrismBackdrop = Brush.verticalGradient(
+        colors = listOf(Color(0xFFDBD6FF), Color(0xFFE7DAFF), Color(0xFFF7DCFC), Color(0xFFD6EEFF))
+    )
+    val sidebarGradient = Brush.verticalGradient(
+        colors = listOf(Color(0xFF0C092A), Color(0xFF19104F), Color(0xFF2D125E), Color(0xFF170B3D))
     )
     val footerCard = Brush.linearGradient(
-        colors = listOf(SaasSlate900, Color(0xFF172554), Color(0xFF2E1065))
+        colors = listOf(Color(0xFF120B38), Color(0xFF241362), Color(0xFF4A1259))
     )
     val cyanBlue = Brush.linearGradient(
-        colors = listOf(SaasCyan, SaasRoyalBlue)
+        colors = listOf(SaasCyan, SaasRoyalBlue, SaasIndigo)
     )
     val purpleCyan = Brush.linearGradient(
-        colors = listOf(SaasPurple, SaasCyan)
+        colors = listOf(SaasPurple, SaasMagenta, SaasCyan)
+    )
+    val pinkMagenta = Brush.linearGradient(
+        colors = listOf(SaasPurple, SaasMagenta, SaasPink)
+    )
+    val cyanIndigo = Brush.linearGradient(
+        colors = listOf(SaasCyanGlow, SaasRoyalBlue, SaasIndigo)
     )
     val softSurfaceTint = Brush.linearGradient(
-        colors = listOf(SaasRoyalBlueSoft, SaasPurpleSoft, SaasCyanSoft)
+        colors = listOf(SaasIndigoSoft, SaasPurpleSoft, SaasPinkSoft, SaasCyanSoft)
     )
 }

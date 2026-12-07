@@ -677,7 +677,100 @@ class AnrivonPlatformTest {
 
         assertFalse(liveResponse.copy(healthOk = false).isProductionLive)
     }
+
+    @Test
+    fun `TeamAppointmentFormatter formats dynamic official announcements, redacts phone numbers, and prevents duplicates`() {
+        val roster = com.example.data.TeamAppointmentFormatter.defaultOfficialRoster(todayIso = "2026-12-06")
+        assertTrue(roster.any { it.fullName == "Ankit Gupta" && it.designation == "Founder & CEO" })
+        assertTrue(roster.any { it.fullName == "Rudra Roy" && it.designation.contains("CTO") })
+        assertTrue(roster.any { it.fullName == "Arvind Kumar Verma" && it.designation == "Frontend Developer" })
+        assertTrue(roster.any { it.fullName == "Niraj Gupta" && it.designation == "Healthcare Business Development Associate" })
+        assertTrue(
+            com.example.data.TeamAppointmentFormatter.DESIGNATION_PRESETS.contains("Biotechnology Research Associate")
+        )
+
+        val biotech = com.example.data.TeamAppointmentItem(
+            id = "appt_bio",
+            fullName = "Dr. Meera Singh",
+            initials = "MS",
+            designation = "Biotechnology Research Associate",
+            department = "Biotechnology & Research",
+            company = "AnrivonTechX",
+            status = "APPROVED",
+            displayOrder = 7,
+            appointedDate = "2026-12-06"
+        )
+        val body = com.example.data.TeamAppointmentFormatter.buildOfficialAnnouncementBody(
+            approvedAppointments = roster + biotech
+        )
+        assertTrue(body.startsWith(com.example.data.TeamAppointmentFormatter.OFFICIAL_INTRO))
+        assertTrue(body.contains("- Founder & CEO – Ankit Gupta"))
+        assertTrue(body.contains("- Frontend Developer – Arvind Kumar Verma"))
+        assertTrue(body.contains("- Healthcare Business Development Associate – Niraj Gupta"))
+        assertTrue(body.contains("- Biotechnology Research Associate – Dr. Meera Singh"))
+
+        // Founder privacy guard: personal phone numbers must be redacted
+        val leaked = "Official update by AnrivonTechX. Call +91 98765-43210 or 9532466506."
+        val sanitized = com.example.data.TeamAppointmentFormatter.sanitizeNoPersonalPhone(leaked)
+        assertFalse(sanitized.contains("98765"))
+        assertFalse(sanitized.contains("9532466506"))
+        assertTrue(sanitized.contains("AnrivonTechX"))
+
+        // Auto-announce triggers on new APPROVED or designation change, never on duplicate unchanged save or PENDING
+        val pending = biotech.copy(status = "PENDING")
+        assertFalse(com.example.data.TeamAppointmentFormatter.shouldAutoAnnounce(null, pending))
+        assertTrue(com.example.data.TeamAppointmentFormatter.shouldAutoAnnounce(pending, biotech))
+        assertFalse(com.example.data.TeamAppointmentFormatter.shouldAutoAnnounce(biotech, biotech))
+        assertTrue(
+            com.example.data.TeamAppointmentFormatter.shouldAutoAnnounce(
+                biotech,
+                biotech.copy(designation = "Lead Biotechnology Research Associate")
+            )
+        )
+
+        // Deterministic per-user notification ID prevents duplicate alerts for same announcement & user
+        val docId1 = com.example.data.TeamAppointmentFormatter.computeNotificationDocId("ann_123", "uid_alice")
+        val docId2 = com.example.data.TeamAppointmentFormatter.computeNotificationDocId("ann_123", "uid_alice")
+        val docIdBob = com.example.data.TeamAppointmentFormatter.computeNotificationDocId("ann_123", "uid_bob")
+        assertEquals(docId1, docId2)
+        assertFalse(docId1 == docIdBob)
+    }
+
+    @Test
+    fun `IndianMobileValidator validates +91 Indian numbers, rejects invalid numbers, and formats cleanly`() {
+        assertTrue(com.example.data.IndianMobileValidator.isValidIndianMobile("9876543210"))
+        assertTrue(com.example.data.IndianMobileValidator.isValidIndianMobile("+91 98765 43210"))
+        assertTrue(com.example.data.IndianMobileValidator.isValidIndianMobile("919876543210"))
+        assertTrue(com.example.data.IndianMobileValidator.isValidIndianMobile("09876543210"))
+        assertTrue(com.example.data.IndianMobileValidator.isValidIndianMobile("6000012345"))
+
+        assertFalse(com.example.data.IndianMobileValidator.isValidIndianMobile("5876543210"))
+        assertFalse(com.example.data.IndianMobileValidator.isValidIndianMobile("1234567890"))
+        assertFalse(com.example.data.IndianMobileValidator.isValidIndianMobile("987654321"))
+        assertFalse(com.example.data.IndianMobileValidator.isValidIndianMobile(""))
+
+        assertEquals("+919876543210", com.example.data.IndianMobileValidator.toE164("98765 43210"))
+        assertEquals(null, com.example.data.IndianMobileValidator.toE164("12345"))
+        assertEquals("+91 98765 43210", com.example.data.IndianMobileValidator.formatDisplay("+919876543210"))
+        assertEquals("+91 ••••• •3210", com.example.data.IndianMobileValidator.maskDisplay("9876543210"))
+
+        assertTrue(com.example.data.IndianMobileValidator.isValidSixDigitOtp("482913"))
+        assertFalse(com.example.data.IndianMobileValidator.isValidSixDigitOtp("12345"))
+        assertFalse(com.example.data.IndianMobileValidator.isValidSixDigitOtp("1234567"))
+        assertFalse(com.example.data.IndianMobileValidator.isValidSixDigitOtp("12a456"))
+
+        assertEquals(
+            "+919876543210",
+            com.example.data.OtpSessionPreferences.derivePhoneFromUidIfMobileOtp("in91_9876543210")
+        )
+        assertEquals(
+            "",
+            com.example.data.OtpSessionPreferences.derivePhoneFromUidIfMobileOtp("google_uid_abc")
+        )
+    }
 }
+
+
 
 
 

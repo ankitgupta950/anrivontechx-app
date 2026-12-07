@@ -618,8 +618,8 @@ private fun AboutBrandHeroCard(
 
 /**
  * Executive Founder Profile Card for Ankit Gupta (Founder).
- * Strictly uses a bespoke initials-based monogram avatar ("AG") with zero fabricated photos,
- * awards, or additional team member names.
+ * Features Founder Ankit Gupta's official profile photo framed in the signature
+ * AnrivonTechX glowing halo ring.
  */
 @Composable
 private fun FounderProfileCard(
@@ -706,11 +706,6 @@ private fun FounderProfileCard(
 
 @Composable
 private fun FounderInitialsAvatar(ringAlpha: Float) {
-    val avatarGradient = Brush.linearGradient(
-        colors = listOf(SaasRoyalBlue, SaasPurple),
-        start = Offset.Zero,
-        end = Offset(220f, 220f)
-    )
     val haloGradient = Brush.sweepGradient(
         colors = listOf(
             SaasRoyalBlue.copy(alpha = ringAlpha),
@@ -723,12 +718,12 @@ private fun FounderInitialsAvatar(ringAlpha: Float) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(86.dp)
+            .size(94.dp)
             .clip(CircleShape)
             .background(haloGradient)
             .padding(3.dp)
             .semantics {
-                contentDescription = "${CompanyStaticContent.FOUNDER_NAME}, ${CompanyStaticContent.FOUNDER_DESIGNATION} initials avatar"
+                contentDescription = "${CompanyStaticContent.FOUNDER_NAME}, ${CompanyStaticContent.FOUNDER_DESIGNATION} profile photo"
             }
             .testTag("founder_initials_avatar")
     ) {
@@ -740,32 +735,17 @@ private fun FounderInitialsAvatar(ringAlpha: Float) {
                 .background(MaterialTheme.colorScheme.surface)
                 .padding(3.dp)
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
+            Image(
+                painter = painterResource(id = R.drawable.img_founder_ankit_gupta),
+                contentDescription = "${CompanyStaticContent.FOUNDER_NAME}, ${CompanyStaticContent.FOUNDER_DESIGNATION} profile photo",
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.TopCenter,
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(CircleShape)
-                    .background(avatarGradient)
-                    .drawBehind {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(Color.White.copy(alpha = 0.28f), Color.Transparent),
-                                center = Offset(size.width * 0.28f, size.height * 0.22f),
-                                radius = size.minDimension * 0.6f
-                            )
-                        )
-                    }
-            ) {
-                Text(
-                    text = CompanyStaticContent.FOUNDER_INITIALS,
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontFamily = DisplayFontFamily,
-                        letterSpacing = 1.5.sp
-                    ),
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+                    .background(Color.White)
+                    .testTag("founder_profile_photo")
+            )
         }
     }
 }

@@ -19,16 +19,23 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.MailOutline
+import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsNone
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -71,11 +78,14 @@ import com.example.ui.theme.AnrivonCyan
 import com.example.ui.theme.AnrivonNavy
 import com.example.ui.theme.StatusEmerald
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NotificationsCenterPane(
     notifications: List<NotificationItem>,
     currentUserId: String,
     onMarkRead: (String) -> Unit,
+    onToggleRead: (String, Boolean) -> Unit = { id, read -> if (read) onMarkRead(id) },
+    onOpenAnnouncement: (String) -> Unit = {},
     onMarkAllRead: (List<String>) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -105,7 +115,10 @@ fun NotificationsCenterPane(
             val queryMatch = q.isEmpty() ||
                 item.title.lowercase().contains(q) ||
                 item.body.lowercase().contains(q) ||
-                item.category.lowercase().contains(q)
+                item.category.lowercase().contains(q) ||
+                item.memberName.lowercase().contains(q) ||
+                item.memberDesignation.lowercase().contains(q) ||
+                item.memberDepartment.lowercase().contains(q)
             catMatch && queryMatch
         }
     }
@@ -141,8 +154,8 @@ fun NotificationsCenterPane(
                 SaasAdvancedFilterBar(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
-                    placeholder = "Filter alerts by title, message, or category...",
-                    filterOptions = listOf("ALL", "UNREAD", "PROJECT", "INVOICE", "TICKET", "ANNOUNCEMENT"),
+                    placeholder = "Filter alerts by title, member, role, or category...",
+                    filterOptions = listOf("ALL", "UNREAD", "TEAM_APPOINTMENT", "ANNOUNCEMENT", "PROJECT", "INVOICE", "SUPPORT"),
                     selectedFilter = selectedCategory,
                     onSelectFilter = { selectedCategory = it },
                     resultCount = filteredNotifications.size,
@@ -199,8 +212,10 @@ fun NotificationsCenterPane(
         } else {
             items(filteredNotifications, key = { it.id }) { item ->
                 val isBroadcast = item.userId == BROADCAST_ALL_CLIENTS
+                val isTeamAppointment = item.category == "TEAM_APPOINTMENT" || item.announcementId.isNotBlank()
+                val isOwnNotification = item.userId == currentUserId
                 Card(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = if (!item.read) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
                     ),
@@ -208,9 +223,11 @@ fun NotificationsCenterPane(
                         width = if (!item.read) 1.5.dp else 1.dp,
                         color = if (!item.read) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outlineVariant
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("notification_card_${item.id}")
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -218,25 +235,132 @@ fun NotificationsCenterPane(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Icon(
-                                    imageVector = if (isBroadcast) Icons.Filled.Campaign else Icons.Filled.NotificationsActive,
+                                    imageVector = if (isBroadcast || isTeamAppointment) Icons.Filled.Campaign else Icons.Filled.NotificationsActive,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.tertiary,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 StatusPill(status = item.category)
-                            }
-                            if (!item.read && item.userId == currentUserId) {
-                                TextButton(onClick = { onMarkRead(item.id) }) {
-                                    Text("Mark Read")
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (item.read) StatusEmerald.copy(alpha = 0.14f) else MaterialTheme.colorScheme.tertiaryContainer
+                                ) {
+                                    Text(
+                                        text = if (item.read) "Read" else "Unread",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (item.read) StatusEmerald else MaterialTheme.colorScheme.onTertiaryContainer,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
                                 }
-                            } else if (item.read) {
-                                Text("Read", style = MaterialTheme.typography.labelSmall, color = StatusEmerald)
+                            }
+                            if (isOwnNotification) {
+                                TextButton(
+                                    onClick = { onToggleRead(item.id, !item.read) },
+                                    modifier = Modifier.testTag("notif_toggle_read_${item.id}")
+                                ) {
+                                    if (item.read) {
+                                        Icon(Icons.Filled.MarkEmailUnread, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Mark Unread")
+                                    } else {
+                                        Text("Mark Read")
+                                    }
+                                }
                             }
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
+
                         Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.height(4.dp))
+
+                        if (item.memberName.isNotBlank() || item.memberDesignation.isNotBlank() || item.memberDepartment.isNotBlank()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (item.memberName.isNotBlank()) {
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                        ) {
+                                            Icon(Icons.Filled.Badge, contentDescription = null, modifier = Modifier.size(13.dp))
+                                            Text(
+                                                text = item.memberName,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                                if (item.memberDesignation.isNotBlank()) {
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = AnrivonNavy.copy(alpha = 0.12f)
+                                    ) {
+                                        Text(
+                                            text = item.memberDesignation,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                                if (item.memberDepartment.isNotBlank()) {
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    ) {
+                                        Text(
+                                            text = item.memberDepartment,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         Text(item.body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                        if (item.senderName.isNotBlank()) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(Icons.Filled.Verified, contentDescription = null, tint = StatusEmerald, modifier = Modifier.size(13.dp))
+                                Text(
+                                    text = "Official Sender: ${item.senderName}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = StatusEmerald,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        if (isTeamAppointment) {
+                            Button(
+                                onClick = {
+                                    if (isOwnNotification && !item.read) {
+                                        onMarkRead(item.id)
+                                    }
+                                    onOpenAnnouncement(item.announcementId)
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = AnrivonNavy),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("notif_open_announcement_${item.id}")
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Open Full Announcement", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }

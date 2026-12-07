@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.BackendStatusResponse
 import com.example.data.MetaCloudConfigStatus
 import com.example.data.MetaSendResult
+import com.example.data.OtpSessionPreferences
 import com.example.data.PricingPlanItem
 import com.example.data.ProductItem
 import com.example.data.ServerSecretsStatus
@@ -192,13 +193,16 @@ class WhatsAppAutomationViewModel(
         _selectedConversationId.value = conversationId
     }
 
-    fun saveBackendGatewayUrl(rawUrl: String) {
+    fun saveBackendGatewayUrl(rawUrl: String, context: android.content.Context? = null) {
         val clean = rawUrl.trim().trimEnd('/')
         if (clean.isNotBlank()) {
             WhatsAppCloudApiClient.validateGatewayBaseUrl(clean).onFailure { err ->
                 _feedbackEvents.tryEmit(err.localizedMessage ?: "Enter a valid public HTTPS backend URL.")
                 return
             }
+        }
+        if (context != null) {
+            OtpSessionPreferences.saveGatewayBaseUrl(context, clean)
         }
         saveBotSettings(botSettings.value.copy(backendGatewayUrl = clean))
     }

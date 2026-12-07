@@ -14,6 +14,7 @@ import com.example.data.EmployeeItem
 import com.example.data.InvoiceItem
 import com.example.data.LeadItem
 import com.example.data.NotificationItem
+import com.example.data.OfficialAnnouncementItem
 import com.example.data.PricingPlanItem
 import com.example.data.ProductItem
 import com.example.data.ProjectItem
@@ -22,6 +23,9 @@ import com.example.data.SiteContentConfig
 import com.example.data.SocialMediaConfig
 import com.example.data.SubscriptionItem
 import com.example.data.SupportTicketItem
+import com.example.data.TeamAppointmentFormatter
+import com.example.data.TeamAppointmentItem
+import com.example.data.TeamAppointmentRepository
 import com.example.data.UiState
 import com.example.data.UserProfile
 import com.example.data.formatInr
@@ -287,10 +291,13 @@ object AnalyticsCalculator {
 class AnrivonViewModel(
     private val repository: AnrivonRepository,
     private val extRepository: AnrivonExtendedRepository,
+    private val teamAppointmentRepository: TeamAppointmentRepository,
     val currentUserId: String,
     val currentUserEmail: String,
     val currentUserName: String,
     val isEmailVerified: Boolean,
+    val currentUserPhone: String = "",
+    val currentAuthMethod: String = "GOOGLE",
 ) : ViewModel() {
 
     private val _isAdmin = MutableStateFlow(false)
@@ -310,11 +317,15 @@ class AnrivonViewModel(
             val adminRes = repository.resolveIsAdmin(currentUserId, currentUserEmail, isEmailVerified)
             val resolvedAdmin = adminRes.getOrDefault(false)
             _isAdmin.value = resolvedAdmin
+            val isMobileOtp = currentAuthMethod == "MOBILE_OTP" && currentUserPhone.isNotBlank()
             repository.ensureUserProfile(
                 uid = currentUserId,
                 displayName = currentUserName,
                 email = currentUserEmail,
-                isAdmin = resolvedAdmin
+                isAdmin = resolvedAdmin,
+                phone = currentUserPhone,
+                authMethod = if (isMobileOtp) "MOBILE_OTP" else "GOOGLE",
+                phoneVerified = isMobileOtp,
             )
         }
     }
@@ -400,6 +411,16 @@ class AnrivonViewModel(
         _isAdmin.flatMapLatest { admin ->
             extRepository.observeNotifications(currentUserId, admin)
         }.toSafeUiState("notifications", "Unable to load notifications")
+
+    val teamAppointmentsState: StateFlow<UiState<List<TeamAppointmentItem>>> =
+        _isAdmin.flatMapLatest { admin ->
+            teamAppointmentRepository.observeTeamAppointments(admin)
+        }.toSafeUiState("team_appointments", "Unable to load official team appointments")
+
+    val officialAnnouncementsState: StateFlow<UiState<List<OfficialAnnouncementItem>>> =
+        _isAdmin.flatMapLatest { admin ->
+            teamAppointmentRepository.observeOfficialAnnouncements(admin)
+        }.toSafeUiState("official_announcements", "Unable to load official announcements")
 
     val unreadNotificationsCount: StateFlow<Int> =
         notificationsState.map { state ->
@@ -520,7 +541,7 @@ class AnrivonViewModel(
 
     private suspend fun logAudit(action: String, collection: String, targetId: String, summary: String) {
         extRepository.appendActivityLog(
-            actorEmail = currentUserEmail,
+            actorEmail = currentUserEmail.ifBlank { currentUserPhone.ifBlank { currentUserId } },
             actorRole = actorRoleLabel(),
             action = action,
             targetCollection = collection,
@@ -597,7 +618,13 @@ class AnrivonViewModel(
         phone: String,
         industry: String
     ) = runMutation("Profile updated successfully.") {
-        repository.updateOwnProfile(currentUserId, fullName, companyName, phone, industry)
+        val existing = (userProfile.value as? UiState.Success)?.data
+        val effectivePhone = if (existing?.authMethod == "MOBILE_OTP" && existing.phoneVerified && existing.phone.isNotBlank()) {
+            existing.phone
+        } else {
+            phone
+        }
+        repository.updateOwnProfile(currentUserId, fullName, companyName, effectivePhone, industry)
     }
 
     fun saveUserConsent(accepted: Boolean) = runMutation(
@@ -668,6 +695,12 @@ class AnrivonViewModel(
     fun markNotificationRead(notificationId: String) {
         viewModelScope.launch {
             extRepository.markNotificationRead(notificationId)
+        }
+    }
+
+    fun setNotificationReadState(notificationId: String, read: Boolean) {
+        viewModelScope.launch {
+            extRepository.setNotificationReadState(notificationId, read)
         }
     }
 
@@ -773,6 +806,163 @@ class AnrivonViewModel(
             }
             res
         }
+
+    // --- OFFICIAL TEAM APPOINTMENTS & AUTO/MANUAL ANNOUNCEMENTS (ADMIN ONLY) ---
+
+    fun initializeOfficialTeamRosterAdmin() {
+        if (_isBusy.value || !_isAdmin.value) return
+        viewModelScope.launch {
+            _isBusy.value = true
+            try {
+                val res = teamAppointmentRepository.initializeOfficialRosterAdmin()
+                if (res.isSuccess) {
+                    val created = res.getOrDefault(0)
+                    logAudit(
+                        "INIT_TEAM_APPOINTMENTS",
+                        "team_appointments",
+                        "official_roster",
+                        "Initialized $created official AnrivonTechX team appointment(s)"
+                    )
+                    _feedbackEvents.tryEmit(
+                        if (created > 0) {
+                            "Initialized $created official AnrivonTechX team appointment(s). You can now assign or update roles."
+                        } else {
+                            "Official AnrivonTechX team appointments are already initialized."
+                        }
+                    )
+                } else {
+                    _feedbackEvents.tryEmit(
+                        res.exceptionOrNull()?.toUserFriendlyMessage("Unable to initialize team roster.")
+                            ?: "Unable to initialize team roster."
+                    )
+                }
+            } finally {
+                _isBusy.value = false
+            }
+        }
+    }
+
+    fun saveTeamAppointmentAdmin(
+        appointment: TeamAppointmentItem,
+        autoAnnounce: Boolean = true
+    ) {
+        if (_isBusy.value || !_isAdmin.value) return
+        viewModelScope.launch {
+            _isBusy.value = true
+            try {
+                val existingList = (teamAppointmentsState.value as? UiState.Success)?.data.orEmpty()
+                val previous = appointment.id.takeIf { it.isNotBlank() }?.let { id ->
+                    existingList.firstOrNull { it.id == id }
+                }
+
+                val saveRes = teamAppointmentRepository.saveTeamAppointmentAdmin(appointment)
+                if (saveRes.isFailure) {
+                    _feedbackEvents.tryEmit(
+                        saveRes.exceptionOrNull()?.toUserFriendlyMessage("Unable to save appointment.")
+                            ?: "Unable to save appointment."
+                    )
+                    return@launch
+                }
+
+                val saved = saveRes.getOrThrow()
+                logAudit(
+                    "SAVE_TEAM_APPOINTMENT",
+                    "team_appointments",
+                    saved.id,
+                    "Saved official appointment: ${saved.fullName} — ${saved.designation} (${saved.department}, ${saved.status})"
+                )
+
+                val shouldTrigger = autoAnnounce && TeamAppointmentFormatter.shouldAutoAnnounce(previous, saved)
+                if (shouldTrigger) {
+                    val pubRes = teamAppointmentRepository.publishOfficialAnnouncementAdmin(
+                        announcementType = "AUTO_APPOINTMENT",
+                        featuredMember = saved
+                    )
+                    if (pubRes.isSuccess) {
+                        val outcome = pubRes.getOrThrow()
+                        if (outcome.skippedAsDuplicate) {
+                            _feedbackEvents.tryEmit(
+                                "Appointment saved for ${saved.fullName}. Official announcement was already sent for this designation (duplicate prevented)."
+                            )
+                        } else {
+                            logAudit(
+                                "AUTO_TEAM_ANNOUNCEMENT",
+                                "official_announcements",
+                                outcome.announcementId,
+                                "Auto-published appointment announcement for ${saved.fullName} (${saved.designation}) to ${outcome.recipientCount} member(s)"
+                            )
+                            _feedbackEvents.tryEmit(
+                                "Official appointment saved & announcement sent to ${outcome.recipientCount} registered member(s)!"
+                            )
+                        }
+                    } else {
+                        _feedbackEvents.tryEmit(
+                            "Appointment saved, but announcement dispatch failed: " +
+                                (pubRes.exceptionOrNull()?.toUserFriendlyMessage("Try manual publish.") ?: "Try manual publish.")
+                        )
+                    }
+                } else {
+                    _feedbackEvents.tryEmit("Team appointment saved for ${saved.fullName} (${saved.status}).")
+                }
+            } finally {
+                _isBusy.value = false
+            }
+        }
+    }
+
+    fun approveTeamAppointmentAdmin(appointment: TeamAppointmentItem) {
+        saveTeamAppointmentAdmin(
+            appointment = appointment.copy(status = "APPROVED"),
+            autoAnnounce = true
+        )
+    }
+
+    fun deleteTeamAppointmentAdmin(appointmentId: String) = runMutation("Team appointment removed.") {
+        val res = teamAppointmentRepository.deleteTeamAppointmentAdmin(appointmentId)
+        if (res.isSuccess) {
+            logAudit("DELETE_TEAM_APPOINTMENT", "team_appointments", appointmentId, "Removed team appointment $appointmentId")
+        }
+        res
+    }
+
+    fun publishManualAnnouncementAdmin(
+        title: String = TeamAppointmentFormatter.OFFICIAL_TITLE,
+        introMessage: String = TeamAppointmentFormatter.OFFICIAL_INTRO,
+        additionalNote: String = ""
+    ) {
+        if (_isBusy.value || !_isAdmin.value) return
+        viewModelScope.launch {
+            _isBusy.value = true
+            try {
+                val res = teamAppointmentRepository.publishOfficialAnnouncementAdmin(
+                    announcementType = "MANUAL_ANNOUNCEMENT",
+                    featuredMember = null,
+                    customTitle = title,
+                    customIntro = introMessage,
+                    additionalNote = additionalNote
+                )
+                if (res.isSuccess) {
+                    val outcome = res.getOrThrow()
+                    logAudit(
+                        "MANUAL_TEAM_ANNOUNCEMENT",
+                        "official_announcements",
+                        outcome.announcementId,
+                        "Published manual Official Team Announcement to ${outcome.recipientCount} member(s)"
+                    )
+                    _feedbackEvents.tryEmit(
+                        "Official Team Announcement published & sent to ${outcome.recipientCount} registered member(s)!"
+                    )
+                } else {
+                    _feedbackEvents.tryEmit(
+                        res.exceptionOrNull()?.toUserFriendlyMessage("Unable to publish announcement.")
+                            ?: "Unable to publish announcement."
+                    )
+                }
+            } finally {
+                _isBusy.value = false
+            }
+        }
+    }
 
     fun saveSiteContentAdmin(config: SiteContentConfig) = runMutation("Website & App CMS content updated live.") {
         val res = extRepository.saveSiteContentAdmin(config)

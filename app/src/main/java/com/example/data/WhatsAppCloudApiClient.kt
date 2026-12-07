@@ -103,11 +103,19 @@ object WhatsAppCloudApiClient {
     fun validateGatewayBaseUrl(rawUrl: String): Result<String> {
         val trimmed = rawUrl.trim().trimEnd('/')
         if (trimmed.isBlank()) {
-            return Result.failure(IllegalArgumentException("Backend Gateway URL is not configured yet."))
+            return Result.failure(
+                IllegalArgumentException(
+                    "Backend Gateway URL is not configured yet. Set OTP_AUTH_BACKEND_URL or WHATSAPP_BACKEND_BASE_URL in AI Studio Secrets, or save your deployed Cloud Run / Firebase Functions HTTPS URL."
+                )
+            )
         }
         val lower = trimmed.lowercase()
         if (lower.contains("your-region-your-project") || lower.contains("placeholder")) {
-            return Result.failure(IllegalArgumentException("Replace placeholder URL with your deployed HTTPS backend gateway URL."))
+            return Result.failure(
+                IllegalArgumentException(
+                    "Replace the placeholder URL with your deployed Cloud Run / Firebase Functions HTTPS URL (e.g. https://anrivontechx-gateway-xxxx.run.app)."
+                )
+            )
         }
         val uri = runCatching { URI(trimmed) }.getOrElse {
             return Result.failure(IllegalArgumentException("Invalid Backend Gateway URL format."))
@@ -125,16 +133,30 @@ object WhatsAppCloudApiClient {
         return Result.success(trimmed)
     }
 
-    fun resolveEffectiveGatewayUrl(savedSettingsUrl: String): String {
-        val preferred = savedSettingsUrl.trim().ifBlank { BuildConfig.WHATSAPP_BACKEND_BASE_URL.trim() }
-        return validateGatewayBaseUrl(preferred).getOrDefault("")
+    fun resolveEffectiveGatewayUrl(
+        savedSettingsUrl: String,
+        context: android.content.Context? = null,
+    ): String {
+        val candidates = listOf(
+            savedSettingsUrl.trim(),
+            BuildConfig.WHATSAPP_BACKEND_BASE_URL.trim(),
+            BuildConfig.OTP_AUTH_BACKEND_URL.trim(),
+            context?.let { OtpSessionPreferences.loadGatewayBaseUrl(it) }.orEmpty().trim(),
+        )
+        for (candidate in candidates) {
+            if (candidate.isBlank()) continue
+            val valid = validateGatewayBaseUrl(candidate).getOrNull()
+            if (!valid.isNullOrBlank()) return valid
+        }
+        return ""
     }
 
     fun inspectConfig(
         savedSettingsUrl: String = "",
         cachedServerStatus: ServerSecretsStatus? = null,
+        context: android.content.Context? = null,
     ): MetaCloudConfigStatus {
-        val resolved = resolveEffectiveGatewayUrl(savedSettingsUrl)
+        val resolved = resolveEffectiveGatewayUrl(savedSettingsUrl, context)
         return MetaCloudConfigStatus(
             gatewayBaseUrl = resolved,
             isGatewayConfigured = resolved.isNotBlank(),

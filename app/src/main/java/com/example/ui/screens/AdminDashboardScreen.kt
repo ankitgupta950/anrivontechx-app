@@ -36,7 +36,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.SupportAgent
-import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -78,6 +78,7 @@ import com.example.data.DemoRequestItem
 import com.example.data.EmployeeItem
 import com.example.data.InvoiceItem
 import com.example.data.LeadItem
+import com.example.data.OfficialAnnouncementItem
 import com.example.data.PricingPlanItem
 import com.example.data.ProductItem
 import com.example.data.ProjectItem
@@ -86,6 +87,7 @@ import com.example.data.SiteContentConfig
 import com.example.data.SocialMediaConfig
 import com.example.data.SubscriptionItem
 import com.example.data.SupportTicketItem
+import com.example.data.TeamAppointmentItem
 import com.example.data.UserProfile
 import com.example.data.formatInr
 import com.example.ui.components.AnalyticsBarChartCard
@@ -104,8 +106,12 @@ import com.example.ui.theme.AnrivonCyanDeep
 import com.example.ui.theme.AnrivonNavy
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.SaasCyan
+import com.example.ui.theme.SaasCyanGlow
 import com.example.ui.theme.SaasCyanLight
 import com.example.ui.theme.SaasGradients
+import com.example.ui.theme.SaasIndigo
+import com.example.ui.theme.SaasMagenta
+import com.example.ui.theme.SaasPink
 import com.example.ui.theme.SaasPurple
 import com.example.ui.theme.SaasRoyalBlue
 import com.example.ui.theme.StatusAmber
@@ -120,6 +126,7 @@ import kotlinx.coroutines.launch
 
 enum class AdminSubTab(val label: String) {
     ANALYTICS("Analytics"),
+    APPOINTMENTS("Appointments"),
     WHATSAPP_AI("WhatsApp AI"),
     PROJECTS("Projects"),
     QUOTATIONS("Quotations"),
@@ -184,6 +191,13 @@ fun AdminDashboardScreen(
     onPurgeDemoRecords: () -> Unit,
     onOpenExternalUrl: (String) -> Unit,
     onFeedback: (String) -> Unit,
+    teamAppointments: List<TeamAppointmentItem> = emptyList(),
+    officialAnnouncements: List<OfficialAnnouncementItem> = emptyList(),
+    onInitializeTeamRoster: () -> Unit = {},
+    onSaveTeamAppointment: (TeamAppointmentItem, Boolean) -> Unit = { _, _ -> },
+    onApproveTeamAppointment: (TeamAppointmentItem) -> Unit = {},
+    onDeleteTeamAppointment: (String) -> Unit = {},
+    onPublishManualAnnouncement: (String, String, String) -> Unit = { _, _, _ -> },
     whatsAppViewModel: WhatsAppAutomationViewModel? = null,
     requestedSubTab: AdminSubTab? = null,
     onRequestedSubTabConsumed: () -> Unit = {},
@@ -237,6 +251,17 @@ fun AdminDashboardScreen(
                 activityLogs = activityLogs,
                 siteContent = siteContent,
                 onFeedback = onFeedback
+            )
+
+            AdminSubTab.APPOINTMENTS -> AdminTeamAppointmentsPane(
+                appointments = teamAppointments,
+                announcements = officialAnnouncements,
+                isBusy = isBusy,
+                onInitializeRoster = onInitializeTeamRoster,
+                onSaveAppointment = onSaveTeamAppointment,
+                onApproveAppointment = onApproveTeamAppointment,
+                onDeleteAppointment = onDeleteTeamAppointment,
+                onPublishManualAnnouncement = onPublishManualAnnouncement
             )
 
             AdminSubTab.WHATSAPP_AI -> {
@@ -660,6 +685,7 @@ private fun AdminAnalyticsPane(
                                 subtitle = "Paid Invoices: ${formatInr(analytics.paidInvoicesTotalInr)}",
                                 icon = Icons.Filled.CurrencyRupee,
                                 accentColor = StatusEmerald,
+                                secondaryAccent = SaasCyan,
                                 modifier = Modifier.weight(1f)
                             )
                             KpiMetricCard(
@@ -668,6 +694,7 @@ private fun AdminAnalyticsPane(
                                 subtitle = "Due & Overdue INR",
                                 icon = Icons.Filled.Payments,
                                 accentColor = StatusAmber,
+                                secondaryAccent = SaasPink,
                                 modifier = Modifier.weight(1f)
                             )
                             KpiMetricCard(
@@ -676,6 +703,7 @@ private fun AdminAnalyticsPane(
                                 subtitle = "${analytics.activeProjects} Active · ${analytics.completedProjects} Done",
                                 icon = Icons.Filled.FolderOpen,
                                 accentColor = SaasCyan,
+                                secondaryAccent = SaasIndigo,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -686,14 +714,16 @@ private fun AdminAnalyticsPane(
                                 subtitle = "${analytics.activeSubscriptions} Active Plans",
                                 icon = Icons.Filled.Group,
                                 accentColor = SaasPurple,
+                                secondaryAccent = SaasMagenta,
                                 modifier = Modifier.weight(1f)
                             )
                             KpiMetricCard(
                                 title = "Leads & Conv.",
                                 value = "${analytics.conversionRatePercent}%",
                                 subtitle = "${analytics.newLeads} New · ${analytics.convertedLeads} Converted",
-                                icon = Icons.Filled.TrendingUp,
+                                icon = Icons.AutoMirrored.Filled.TrendingUp,
                                 accentColor = SaasRoyalBlue,
+                                secondaryAccent = SaasCyanGlow,
                                 modifier = Modifier.weight(1f)
                             )
                             KpiMetricCard(
@@ -701,7 +731,8 @@ private fun AdminAnalyticsPane(
                                 value = "${analytics.pendingQuotations} / ${analytics.openTickets}",
                                 subtitle = "Pending Quotes / Open Tickets",
                                 icon = Icons.Filled.SupportAgent,
-                                accentColor = StatusRose,
+                                accentColor = SaasPink,
+                                secondaryAccent = SaasMagenta,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -715,6 +746,7 @@ private fun AdminAnalyticsPane(
                                 subtitle = "Paid Invoices: ${formatInr(analytics.paidInvoicesTotalInr)}",
                                 icon = Icons.Filled.CurrencyRupee,
                                 accentColor = StatusEmerald,
+                                secondaryAccent = SaasCyan,
                                 modifier = Modifier.weight(1f)
                             )
                             KpiMetricCard(
@@ -723,6 +755,7 @@ private fun AdminAnalyticsPane(
                                 subtitle = "Due & Overdue INR",
                                 icon = Icons.Filled.Payments,
                                 accentColor = StatusAmber,
+                                secondaryAccent = SaasPink,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -733,6 +766,7 @@ private fun AdminAnalyticsPane(
                                 subtitle = "${analytics.activeProjects} Active · ${analytics.completedProjects} Done",
                                 icon = Icons.Filled.FolderOpen,
                                 accentColor = SaasCyan,
+                                secondaryAccent = SaasIndigo,
                                 modifier = Modifier.weight(1f)
                             )
                             KpiMetricCard(
@@ -749,7 +783,7 @@ private fun AdminAnalyticsPane(
                                 title = "Leads & Conv.",
                                 value = "${analytics.conversionRatePercent}%",
                                 subtitle = "${analytics.newLeads} New · ${analytics.convertedLeads} Converted",
-                                icon = Icons.Filled.TrendingUp,
+                                icon = Icons.AutoMirrored.Filled.TrendingUp,
                                 accentColor = SaasRoyalBlue,
                                 modifier = Modifier.weight(1f)
                             )

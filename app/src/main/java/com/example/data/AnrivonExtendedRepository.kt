@@ -571,12 +571,15 @@ class AnrivonExtendedRepository(
         }
     }
 
-    suspend fun markNotificationRead(notificationId: String): Result<Unit> {
+    suspend fun markNotificationRead(notificationId: String): Result<Unit> =
+        setNotificationReadState(notificationId, read = true)
+
+    suspend fun setNotificationReadState(notificationId: String, read: Boolean): Result<Unit> {
         val path = "notifications/$notificationId"
         return try {
             requireUserId()
             require(notificationId.isNotBlank()) { "Notification ID missing." }
-            db.collection("notifications").document(notificationId).update("read", true).await()
+            db.collection("notifications").document(notificationId).update("read", read).await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

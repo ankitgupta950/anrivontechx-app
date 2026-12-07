@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,6 +64,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -72,26 +74,25 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.SaasCyan
-import com.example.ui.theme.SaasCyanDeep
+import com.example.ui.theme.SaasCyanGlow
 import com.example.ui.theme.SaasGradients
+import com.example.ui.theme.SaasIndigo
+import com.example.ui.theme.SaasMagenta
+import com.example.ui.theme.SaasPink
 import com.example.ui.theme.SaasPurple
 import com.example.ui.theme.SaasRoyalBlue
 import com.example.ui.theme.StatusAmber
-import com.example.ui.theme.StatusAmberBg
 import com.example.ui.theme.StatusEmerald
-import com.example.ui.theme.StatusEmeraldBg
 import com.example.ui.theme.StatusIndigo
-import com.example.ui.theme.StatusIndigoBg
 import com.example.ui.theme.StatusRose
-import com.example.ui.theme.StatusRoseBg
 
 /**
  * Tactile spring press + desktop/tablet mouse hover micro-interaction modifier.
  */
 fun Modifier.saasInteractive(
     interactionSource: MutableInteractionSource,
-    hoverScale: Float = 1.015f,
-    pressScale: Float = 0.975f
+    hoverScale: Float = 1.018f,
+    pressScale: Float = 0.972f
 ): Modifier = composed {
     val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -116,7 +117,7 @@ fun Modifier.saasInteractive(
 }
 
 /**
- * Signature Royal Blue (#2563EB) -> Purple (#7C3AED) rounded primary SaaS CTA button.
+ * Signature Vibrant Gradient CTA button (Indigo -> Electric Purple -> Hot Pink) with luminous glow.
  */
 @Composable
 fun SaasGradientButton(
@@ -127,12 +128,12 @@ fun SaasGradientButton(
     loading: Boolean = false,
     icon: ImageVector? = null,
     brush: Brush = SaasGradients.primaryButton,
-    cornerRadius: Dp = 14.dp,
+    cornerRadius: Dp = 15.dp,
     contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 13.dp)
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(cornerRadius)
-    val effectiveAlpha = if (enabled) 1f else 0.52f
+    val effectiveAlpha = if (enabled) 1f else 0.50f
 
     Box(
         contentAlignment = Alignment.Center,
@@ -140,10 +141,10 @@ fun SaasGradientButton(
             .heightIn(min = 48.dp)
             .saasInteractive(interactionSource)
             .shadow(
-                elevation = if (enabled) 6.dp else 0.dp,
+                elevation = if (enabled) 10.dp else 0.dp,
                 shape = shape,
-                ambientColor = SaasRoyalBlue.copy(alpha = 0.25f),
-                spotColor = SaasPurple.copy(alpha = 0.25f)
+                ambientColor = SaasPurple.copy(alpha = 0.42f),
+                spotColor = SaasPink.copy(alpha = 0.42f)
             )
             .clip(shape)
             .background(brush = brush, alpha = effectiveAlpha)
@@ -188,7 +189,7 @@ fun SaasGradientButton(
 }
 
 /**
- * Modern horizontal pill sub-navigation bar with Royal Blue -> Purple gradient active indicator.
+ * Modern horizontal pill sub-navigation bar with luminous Indigo -> Purple -> Pink active pill.
  */
 @Composable
 fun <T> SaasSubTabBar(
@@ -211,7 +212,7 @@ fun <T> SaasSubTabBar(
             val borderColor by animateColorAsState(
                 targetValue = when {
                     selected -> Color.Transparent
-                    isHovered -> SaasRoyalBlue.copy(alpha = 0.45f)
+                    isHovered -> SaasMagenta.copy(alpha = 0.55f)
                     else -> MaterialTheme.colorScheme.outlineVariant
                 },
                 label = "subTabBorder"
@@ -228,13 +229,13 @@ fun <T> SaasSubTabBar(
                         if (selected) {
                             Modifier.background(SaasGradients.primaryButton)
                         } else {
-                            Modifier.background(MaterialTheme.colorScheme.surface)
+                            Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.76f))
                         }
                     )
                     .clickable(
                         interactionSource = interactionSource,
                         indication = androidx.compose.material3.ripple(
-                            color = if (selected) Color.White else SaasRoyalBlue
+                            color = if (selected) Color.White else SaasMagenta
                         ),
                         onClick = { onSelect(tab) }
                     )
@@ -248,7 +249,7 @@ fun <T> SaasSubTabBar(
                     Text(
                         text = labelOf(tab),
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
                     )
@@ -259,7 +260,7 @@ fun <T> SaasSubTabBar(
 }
 
 /**
- * Animated Shimmer Loading Skeleton block for premium perceived performance.
+ * Animated Shimmer Loading Skeleton block with iridescent tint.
  */
 @Composable
 fun SaasShimmerBox(
@@ -277,7 +278,7 @@ fun SaasShimmerBox(
         label = "shimmerOffset"
     )
     val base = MaterialTheme.colorScheme.surfaceVariant
-    val highlight = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+    val highlight = SaasPurple.copy(alpha = 0.28f)
     val brush = Brush.linearGradient(
         colors = listOf(base, highlight, base),
         start = Offset(translateAnim, 0f),
@@ -292,17 +293,8 @@ fun SaasShimmerBox(
 
 @Composable
 fun SaasCardSkeleton(modifier: Modifier = Modifier) {
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+    SaasGlassCard(modifier = modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -353,26 +345,27 @@ fun SectionHeader(
         Column(modifier = Modifier.weight(1f)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(7.dp)
+                        .size(8.dp)
                         .clip(CircleShape)
                         .background(SaasGradients.brandTri)
                 )
                 Text(
                     text = eyebrow.uppercase(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
+                    color = SaasCyan,
+                    fontWeight = FontWeight.ExtraBold
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.ExtraBold
             )
             if (!subtitle.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))
@@ -395,21 +388,27 @@ fun StatusPill(
     status: String,
     modifier: Modifier = Modifier
 ) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.4f
     val normalized = status.uppercase()
-    val (bg, fg) = when (normalized) {
-        "ACTIVE", "PAID", "COMPLETED", "DELIVERED", "RESOLVED", "WON", "CONVERTED", "PUBLISHED", "CONFIRMED_QUOTATION", "PROCESSED", "DONE" ->
-            StatusEmeraldBg to StatusEmerald
-        "PENDING", "SCHEDULED", "IN_PROGRESS", "PLANNING", "REVIEW", "TRIAL", "DUE", "CONTACTED", "QUALIFIED", "INTERESTED", "MEDIUM",
-        "ESTIMATE_REQUESTED", "UNDER_REVIEW", "REVISED", "REQUESTED", "SUBMITTED", "IN_REVIEW", "TODO" ->
-            StatusAmberBg to StatusAmber
-        "OVERDUE", "CANCELLED", "EXPIRED", "SUSPENDED", "LOST", "REJECTED", "URGENT", "HIGH", "DECLINED", "ON_HOLD" ->
-            StatusRoseBg to StatusRose
-        else -> StatusIndigoBg to StatusIndigo
+    val fg = when (normalized) {
+        "ACTIVE", "PAID", "COMPLETED", "DELIVERED", "RESOLVED", "WON", "CONVERTED",
+        "PUBLISHED", "CONFIRMED_QUOTATION", "PROCESSED", "DONE", "LIVE" ->
+            StatusEmerald
+        "PENDING", "SCHEDULED", "IN_PROGRESS", "PLANNING", "REVIEW", "TRIAL", "DUE",
+        "CONTACTED", "QUALIFIED", "INTERESTED", "MEDIUM", "ESTIMATE_REQUESTED",
+        "UNDER_REVIEW", "REVISED", "REQUESTED", "SUBMITTED", "IN_REVIEW", "TODO", "NOT LIVE" ->
+            StatusAmber
+        "OVERDUE", "CANCELLED", "EXPIRED", "SUSPENDED", "LOST", "REJECTED",
+        "URGENT", "HIGH", "DECLINED", "ON_HOLD", "ERROR" ->
+            StatusRose
+        else -> if (isDark) SaasCyanGlow else SaasIndigo
     }
+    val bg = fg.copy(alpha = if (isDark) 0.20f else 0.14f)
+
     Surface(
         shape = RoundedCornerShape(999.dp),
         color = bg,
-        border = BorderStroke(1.dp, fg.copy(alpha = 0.22f)),
+        border = BorderStroke(1.dp, fg.copy(alpha = 0.40f)),
         modifier = modifier
     ) {
         Row(
@@ -442,8 +441,8 @@ fun BackendErrorCard(
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier.fillMaxWidth()
     ) {
         Row(
@@ -455,7 +454,7 @@ fun BackendErrorCard(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.error.copy(alpha = 0.14f))
+                    .background(MaterialTheme.colorScheme.error.copy(alpha = 0.18f))
             ) {
                 Icon(
                     imageVector = Icons.Outlined.ErrorOutline,
@@ -483,6 +482,9 @@ fun BackendErrorCard(
     }
 }
 
+/**
+ * Colorful Gradient-Tinted Glassmorphism KPI Card for executive and client dashboards.
+ */
 @Composable
 fun KpiMetricCard(
     title: String,
@@ -490,87 +492,117 @@ fun KpiMetricCard(
     subtitle: String,
     icon: ImageVector,
     accentColor: Color = SaasRoyalBlue,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    secondaryAccent: Color = SaasMagenta
 ) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.4f
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val borderColor by animateColorAsState(
-        targetValue = if (isHovered) accentColor.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant,
-        label = "kpiBorder"
+    val borderBrush = Brush.linearGradient(
+        colors = listOf(
+            accentColor.copy(alpha = if (isHovered) 0.85f else 0.48f),
+            secondaryAccent.copy(alpha = if (isHovered) 0.75f else 0.36f)
+        )
     )
+    val cardFill = if (isDark) {
+        Brush.linearGradient(
+            colors = listOf(
+                accentColor.copy(alpha = 0.22f),
+                Color(0xFF14123D).copy(alpha = 0.90f),
+                secondaryAccent.copy(alpha = 0.16f)
+            )
+        )
+    } else {
+        Brush.linearGradient(
+            colors = listOf(
+                accentColor.copy(alpha = 0.14f),
+                Color(0xFFF3ECFF).copy(alpha = 0.92f),
+                secondaryAccent.copy(alpha = 0.12f)
+            )
+        )
+    }
+    val shape = RoundedCornerShape(20.dp)
 
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, borderColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isHovered) 5.dp else 2.dp),
-        modifier = modifier.saasInteractive(interactionSource, hoverScale = 1.015f, pressScale = 0.99f)
+    Surface(
+        shape = shape,
+        color = Color.Transparent,
+        border = BorderStroke(1.1.dp, borderBrush),
+        shadowElevation = if (isHovered) 8.dp else 4.dp,
+        modifier = modifier
+            .saasInteractive(interactionSource, hoverScale = 1.02f, pressScale = 0.985f)
+            .clip(shape)
+            .background(cardFill)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    accentColor.copy(alpha = 0.18f),
-                                    SaasPurple.copy(alpha = 0.12f)
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .background(Brush.horizontalGradient(listOf(accentColor, secondaryAccent)))
+            )
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(accentColor, secondaryAccent)
                                 )
                             )
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(19.dp)
                         )
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = accentColor,
-                        modifier = Modifier.size(19.dp)
-                    )
+                    }
                 }
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = MonoFontFamily),
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(14.dp)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(accentColor)
-                )
+                Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = value,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = MonoFontFamily),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                Spacer(modifier = Modifier.height(5.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(16.dp)
+                            .height(3.5.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Brush.horizontalGradient(listOf(accentColor, secondaryAccent)))
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -579,7 +611,7 @@ fun KpiMetricCard(
 @Composable
 fun FeatureBulletRow(
     text: String,
-    tint: Color = SaasRoyalBlue,
+    tint: Color = SaasCyan,
     textColor: Color = MaterialTheme.colorScheme.onSurface,
     modifier: Modifier = Modifier
 ) {
@@ -610,39 +642,27 @@ fun EmptyStateCard(
     action: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        modifier = modifier.fillMaxWidth()
+    SaasGlassCard(
+        modifier = modifier.fillMaxWidth(),
+        cornerRadius = 22.dp,
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 28.dp)
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                SaasRoyalBlue.copy(alpha = 0.14f),
-                                SaasPurple.copy(alpha = 0.14f),
-                                SaasCyan.copy(alpha = 0.14f)
-                            )
-                        )
-                    )
+                    .size(58.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(SaasGradients.brandTri)
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = SaasRoyalBlue,
-                    modifier = Modifier.size(26.dp)
+                    tint = Color.White,
+                    modifier = Modifier.size(27.dp)
                 )
             }
             Spacer(modifier = Modifier.height(14.dp))
@@ -674,6 +694,10 @@ data class BarChartEntry(
     val displayValue: String
 )
 
+/**
+ * Interactive Glassmorphic Gradient Bar Chart Card.
+ * Tapping any metric column highlights its bar with vibrant pink/magenta-cyan glow and shows a focused readout.
+ */
 @Composable
 fun AnalyticsBarChartCard(
     title: String,
@@ -682,145 +706,202 @@ fun AnalyticsBarChartCard(
     modifier: Modifier = Modifier
 ) {
     val maxVal = (entries.maxOfOrNull { it.value } ?: 1f).coerceAtLeast(1f)
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
-    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+    val totalVal = entries.sumOf { it.value.toDouble() }.toFloat().coerceAtLeast(1f)
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+    val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    var selectedIdx by remember(entries) { mutableIntStateOf(-1) }
 
     var played by remember(entries) { mutableStateOf(false) }
     LaunchedEffect(entries) { played = true }
     val animProgress by animateFloatAsState(
         targetValue = if (played) 1f else 0f,
-        animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 620, easing = FastOutSlowInEasing),
         label = "barChartRise"
     )
 
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = modifier.fillMaxWidth()
+    val barPalettes = listOf(
+        listOf(SaasCyanGlow, SaasRoyalBlue, SaasIndigo),
+        listOf(SaasMagenta, SaasPurple, SaasIndigo),
+        listOf(SaasPink, SaasMagenta, SaasPurple),
+        listOf(SaasCyan, SaasPurple, SaasPink),
+        listOf(StatusEmerald, SaasCyan, SaasRoyalBlue)
+    )
+
+    SaasGlassCard(
+        modifier = modifier.fillMaxWidth(),
+        cornerRadius = 22.dp,
+        contentPadding = PaddingValues(20.dp)
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(SaasGradients.cyanIndigo)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "LIVE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+
+        val focusedEntry = entries.getOrNull(selectedIdx)
+        if (focusedEntry != null) {
+            val pct = ((focusedEntry.value / totalVal) * 100f).toInt()
+            Spacer(modifier = Modifier.height(10.dp))
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = SaasPurple.copy(alpha = 0.22f),
+                border = BorderStroke(1.dp, SaasMagenta.copy(alpha = 0.55f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
+                        text = "Selected: ${focusedEntry.label}",
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Bold
                     )
+                    Text(
+                        text = "${focusedEntry.displayValue} ($pct% share)",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = MonoFontFamily),
+                        color = SaasCyanGlow,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        val hasData = entries.any { it.value > 0f }
+        if (!hasData) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "No activity available yet. Live metrics will appear here once records are created.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
+        } else {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(166.dp)
+            ) {
+                val count = entries.size.coerceAtLeast(1)
+                val slotWidth = size.width / count
+                val barWidth = (slotWidth * 0.46f).coerceAtMost(46.dp.toPx())
+                val topPad = 8.dp.toPx()
+                val chartHeight = size.height - topPad - 6.dp.toPx()
+
+                val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
+                listOf(0f, 0.33f, 0.66f, 1f).forEach { frac ->
+                    val y = topPad + chartHeight * frac
+                    drawLine(
+                        color = gridColor,
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = 1.dp.toPx(),
+                        pathEffect = dashEffect
+                    )
+                }
+
+                entries.forEachIndexed { idx, entry ->
+                    val left = idx * slotWidth + (slotWidth - barWidth) / 2f
+                    val isSelected = selectedIdx == idx
+                    val dimmed = selectedIdx >= 0 && !isSelected
+                    drawRoundRect(
+                        color = trackColor,
+                        topLeft = Offset(left, topPad),
+                        size = Size(barWidth, chartHeight),
+                        cornerRadius = CornerRadius(11.dp.toPx(), 11.dp.toPx())
+                    )
+                    if (entry.value > 0f) {
+                        val ratio = (entry.value / maxVal).coerceIn(0.08f, 1f) * animProgress
+                        val filledHeight = (chartHeight * ratio).coerceAtLeast(10.dp.toPx())
+                        val topY = topPad + (chartHeight - filledHeight)
+                        val colors = if (isSelected) {
+                            listOf(SaasPink, SaasMagenta, SaasCyanGlow)
+                        } else {
+                            barPalettes[idx % barPalettes.size].map {
+                                if (dimmed) it.copy(alpha = 0.42f) else it
+                            }
+                        }
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                colors = colors,
+                                startY = topY,
+                                endY = topPad + chartHeight
+                            ),
+                            topLeft = Offset(left, topY),
+                            size = Size(barWidth, filledHeight),
+                            cornerRadius = CornerRadius(11.dp.toPx(), 11.dp.toPx())
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceAround
+        ) {
+            entries.forEachIndexed { idx, entry ->
+                val isSelected = selectedIdx == idx
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (isSelected) SaasMagenta.copy(alpha = 0.20f) else Color.Transparent)
+                        .clickable { selectedIdx = if (isSelected) -1 else idx }
+                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                        .testTag("bar_chart_entry_${idx}")
+                ) {
+                    Text(
+                        text = entry.displayValue,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
+                        color = if (isSelected) SaasPink else MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.ExtraBold
+                    )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = subtitle,
+                        text = entry.label,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                     )
-                }
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Text(
-                        text = "LIVE",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(20.dp))
-
-            val hasData = entries.any { it.value > 0f }
-            if (!hasData) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "No activity available yet. Live metrics will appear here once records are created.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
-            } else {
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(162.dp)
-                ) {
-                    val count = entries.size.coerceAtLeast(1)
-                    val slotWidth = size.width / count
-                    val barWidth = (slotWidth * 0.44f).coerceAtMost(44.dp.toPx())
-                    val topPad = 8.dp.toPx()
-                    val chartHeight = size.height - topPad - 6.dp.toPx()
-
-                    // Subtle dashed SaaS gridlines
-                    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
-                    listOf(0f, 0.33f, 0.66f, 1f).forEach { frac ->
-                        val y = topPad + chartHeight * frac
-                        drawLine(
-                            color = gridColor,
-                            start = Offset(0f, y),
-                            end = Offset(size.width, y),
-                            strokeWidth = 1.dp.toPx(),
-                            pathEffect = dashEffect
-                        )
-                    }
-
-                    entries.forEachIndexed { idx, entry ->
-                        val left = idx * slotWidth + (slotWidth - barWidth) / 2f
-                        drawRoundRect(
-                            color = trackColor,
-                            topLeft = Offset(left, topPad),
-                            size = Size(barWidth, chartHeight),
-                            cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx())
-                        )
-                        if (entry.value > 0f) {
-                            val ratio = (entry.value / maxVal).coerceIn(0.06f, 1f) * animProgress
-                            val filledHeight = (chartHeight * ratio).coerceAtLeast(8.dp.toPx())
-                            val topY = topPad + (chartHeight - filledHeight)
-                            drawRoundRect(
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(SaasCyan, SaasRoyalBlue, SaasPurple),
-                                    startY = topY,
-                                    endY = topPad + chartHeight
-                                ),
-                                topLeft = Offset(left, topY),
-                                size = Size(barWidth, filledHeight),
-                                cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx())
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceAround
-            ) {
-                entries.forEach { entry ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = entry.displayValue,
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = MonoFontFamily),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = entry.label,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                 }
             }
         }

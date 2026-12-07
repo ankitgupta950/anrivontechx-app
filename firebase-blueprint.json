@@ -42,6 +42,8 @@
         "role": "enum(CLIENT, STAFF, SUPER_ADMIN)",
         "accountStatus": "enum(ACTIVE, SUSPENDED)",
         "consentAccepted": "boolean (optional)",
+        "authMethod": "enum(GOOGLE, MOBILE_OTP) (optional)",
+        "phoneVerified": "boolean (optional)",
         "createdAt": "timestamp",
         "updatedAt": "timestamp"
       }
@@ -240,14 +242,20 @@
     },
     "Notification": {
       "collection": "notifications/{notificationId}",
-      "description": "Targeted user notifications and admin broadcast announcements.",
+      "description": "Targeted user notifications, official team appointment alerts, and admin broadcast announcements.",
       "fields": {
         "userId": "string (uid or ALL_CLIENTS)",
         "title": "string",
         "body": "string",
-        "category": "enum(LEAD, PROJECT, INVOICE, PAYMENT, SUPPORT, ANNOUNCEMENT, QUOTATION)",
+        "category": "enum(LEAD, PROJECT, INVOICE, PAYMENT, SUPPORT, ANNOUNCEMENT, TEAM_APPOINTMENT, QUOTATION)",
         "read": "boolean",
         "actionTarget": "string",
+        "announcementId": "string (optional)",
+        "memberName": "string (optional)",
+        "memberDepartment": "string (optional)",
+        "memberDesignation": "string (optional)",
+        "senderName": "string (optional)",
+        "dedupKey": "string (optional)",
         "createdAt": "timestamp"
       }
     },
@@ -328,6 +336,44 @@
         "answer": "string",
         "keywords": "list<string>",
         "active": "boolean",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "TeamAppointment": {
+      "collection": "team_appointments/{appointmentId}",
+      "description": "Admin-approved official AnrivonTechX team designations and departments (strictly zero personal phone numbers or private contact info).",
+      "fields": {
+        "fullName": "string",
+        "initials": "string",
+        "designation": "string",
+        "department": "string",
+        "company": "string",
+        "status": "enum(APPROVED, PENDING, INACTIVE)",
+        "displayOrder": "int",
+        "appointedDate": "string",
+        "approvedByBrand": "string",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp"
+      }
+    },
+    "OfficialAnnouncement": {
+      "collection": "official_announcements/{announcementId}",
+      "description": "Official AnrivonTechX team appointment announcements and broadcast history (auto-generated on designation changes or manually published by Admin).",
+      "fields": {
+        "title": "string",
+        "introMessage": "string",
+        "formattedBody": "string",
+        "announcementType": "enum(AUTO_APPOINTMENT, MANUAL_ANNOUNCEMENT)",
+        "senderIdentity": "string",
+        "featuredMemberName": "string",
+        "featuredDesignation": "string",
+        "featuredDepartment": "string",
+        "appointedMembers": "list<map>",
+        "announcementDate": "string",
+        "published": "boolean",
+        "dedupKey": "string",
+        "recipientCount": "int",
         "createdAt": "timestamp",
         "updatedAt": "timestamp"
       }

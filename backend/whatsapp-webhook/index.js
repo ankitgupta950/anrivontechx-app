@@ -20,6 +20,10 @@
 const crypto = require("node:crypto");
 const http = require("node:http");
 const { URL } = require("node:url");
+const {
+  createOtpAuthEngine,
+  loadOtpConfig,
+} = require("./otp-auth");
 
 const GRAPH_API_VERSION = "v21.0";
 const GRAPH_API_BASE = `https://graph.facebook.com/${GRAPH_API_VERSION}`;
@@ -650,6 +654,14 @@ function createRequestHandler(options = {}) {
   const onWebhookEvents = options.onWebhookEvents || null;
   const checkRateLimit =
     options.rateLimiter || createRateLimiter({ windowMs: 60_000, maxRequests: 60 });
+  const otpEngine =
+    options.otpEngine ||
+    createOtpAuthEngine({
+      getOtpConfig: () => options.otpConfig || loadOtpConfig(process.env),
+      fetchImpl,
+      ...(options.otpNowFn ? { nowFn: options.otpNowFn } : {}),
+      ...(options.smsDispatcher ? { smsDispatcher: options.smsDispatcher } : {}),
+    });
 
   return async function whatsappGatewayHandler(req, res) {
     const config = getConfig();
@@ -675,7 +687,66 @@ function createRequestHandler(options = {}) {
           ok: true,
           service: "anrivontechx-whatsapp-gateway",
           graphApiVersion: GRAPH_API_VERSION,
+          otpAuthSupported: true,
           serverTimestamp: new Date().toISOString(),
+        });
+      }
+
+      // 1b. Mobile Number (+91) OTP Authentication Endpoints (Rate-limited, zero demo OTPs)
+      if (pathname.startsWith("/api/auth/otp")) {
+        const forwardedFor = String(req.headers["x-forwarded-for"] || "")
+          .split(",")[0]
+          .trim();
+        const clientIp =
+          forwardedFor || req.socket?.remoteAddress || "unknown";
+
+        if (req.method === "GET" && pathname === "/api/auth/otp/status") {
+          return sendJson(res, 200, otpEngine.getStatus());
+        }
+
+        if (req.method === "POST" && pathname === "/api/auth/otp/send") {
+          const rawBuf = await readRequestBody(req, MAX_API_BODY_BYTES);
+          let body;
+          try {
+            body = JSON.parse(rawBuf.toString("utf8"));
+          } catch {
+            return sendJson(res, 400, {
+              ok: false,
+              code: "INVALID_JSON",
+              message: "Request body must be valid JSON.",
+            });
+          }
+          const result = await otpEngine.sendOtp({
+            phoneNumber: body?.phoneNumber,
+            clientIp,
+          });
+          return sendJson(res, 200, result);
+        }
+
+        if (req.method === "POST" && pathname === "/api/auth/otp/verify") {
+          const rawBuf = await readRequestBody(req, MAX_API_BODY_BYTES);
+          let body;
+          try {
+            body = JSON.parse(rawBuf.toString("utf8"));
+          } catch {
+            return sendJson(res, 400, {
+              ok: false,
+              code: "INVALID_JSON",
+              message: "Request body must be valid JSON.",
+            });
+          }
+          const result = await otpEngine.verifyOtp({
+            challengeId: body?.challengeId,
+            phoneNumber: body?.phoneNumber,
+            otp: body?.otp,
+          });
+          return sendJson(res, 200, result);
+        }
+
+        return sendJson(res, 404, {
+          ok: false,
+          code: "NOT_FOUND",
+          message: "OTP Auth endpoint not found.",
         });
       }
 
@@ -955,11 +1026,19 @@ function createRequestHandler(options = {}) {
       if (statusCode >= 500) {
         console.error(`[WhatsAppGateway] ${pathname} failed (${statusCode} / ${safeCode})`);
       }
-      return sendJson(res, statusCode, {
+      const errBody = {
         ok: false,
         code: safeCode,
         message: safeMessage,
-      });
+      };
+      if (typeof err?.retryAfterSeconds === "number") {
+        errBody.retryAfterSeconds = err.retryAfterSeconds;
+        res.setHeader("Retry-After", String(err.retryAfterSeconds));
+      }
+      if (typeof err?.remainingAttempts === "number") {
+        errBody.remainingAttempts = err.remainingAttempts;
+      }
+      return sendJson(res, statusCode, errBody);
     }
   };
 }

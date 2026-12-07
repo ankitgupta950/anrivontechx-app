@@ -24,7 +24,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Warning
@@ -339,7 +339,7 @@ fun WhatsAppAiSettingsPane(
                         EmptyStateCard(
                             title = "No Custom FAQs Added Yet",
                             description = "Add authoritative answers about AnrivonTechX websites, AI chatbots, INR pricing policies, delivery timelines, and support hours so Gemini gives exact answers.",
-                            icon = Icons.Filled.MenuBook,
+                            icon = Icons.AutoMirrored.Filled.MenuBook,
                             action = {
                                 Button(
                                     onClick = onAddKnowledge,
@@ -689,7 +689,7 @@ fun WhatsAppMetaCloudPane(
                         liveResponse?.metaConnected == true && liveResponse.metaProfile != null ->
                             "${liveResponse.metaProfile.verifiedName} • ${liveResponse.metaProfile.displayPhoneNumber} • Quality: ${liveResponse.metaProfile.qualityRating}"
                         !liveResponse?.metaError.isNullOrBlank() ->
-                            liveResponse!!.metaError
+                            liveResponse.metaError
                         else -> "Pending live Meta Graph API verification"
                     },
                     passed = liveResponse?.metaConnected == true && liveResponse.metaProfile != null

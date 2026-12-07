@@ -1140,6 +1140,262 @@ test("WhatsApp AI Automation: admin-only isolation, immutable messages, bot sett
   await assertSucceeds(adminDb.collection("whatsapp_conversations").doc("wa_919876543210").delete());
 });
 
+test("Official Team Appointments & Announcements: admin RBAC, privacy guard (no phone PII), filtered member reads, and TEAM_APPOINTMENT notifications", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const adminDb = testEnv
+    .authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true })
+    .firestore();
+  const aliceDb = testEnv
+    .authenticatedContext(ALICE_UID, { email: "alice@anrivontechx.com", email_verified: true })
+    .firestore();
+  const bobDb = testEnv
+    .authenticatedContext(BOB_UID, { email: "bob@anrivontechx.com", email_verified: true })
+    .firestore();
+  const ts = pastDate();
+
+  // 1. Unauthenticated users are blocked from reading team_appointments & official_announcements
+  await assertFails(unauthDb.collection("team_appointments").where("status", "==", "APPROVED").get());
+  await assertFails(unauthDb.collection("official_announcements").where("published", "==", true).get());
+
+  const approvedAppt = {
+    fullName: "Ankit Gupta",
+    initials: "AG",
+    designation: "Founder & CEO",
+    department: "Executive Leadership",
+    company: "AnrivonTechX",
+    status: "APPROVED",
+    displayOrder: 1,
+    appointedDate: "2026-12-06",
+    approvedByBrand: "AnrivonTechX",
+    createdAt: ts,
+    updatedAt: ts,
+  };
+
+  const pendingAppt = {
+    fullName: "Priya Nair",
+    initials: "PN",
+    designation: "Biotechnology Research Associate",
+    department: "Biotechnology & Research",
+    company: "AnrivonTechX",
+    status: "PENDING",
+    displayOrder: 7,
+    appointedDate: "2026-12-06",
+    approvedByBrand: "AnrivonTechX",
+    createdAt: ts,
+    updatedAt: ts,
+  };
+
+  // 2. Non-admin cannot create or modify team appointments
+  await assertFails(aliceDb.collection("team_appointments").doc("appt_ankit").set(approvedAppt));
+
+  // 3. Founder privacy guard: personal phone/mobile fields are strictly rejected even for Admin
+  await assertFails(
+    adminDb.collection("team_appointments").doc("appt_phone_leak").set({
+      ...approvedAppt,
+      phone: "+91 9876543210",
+    })
+  );
+
+  // 4. Admin creates APPROVED and PENDING appointments
+  await assertSucceeds(adminDb.collection("team_appointments").doc("appt_ankit").set(approvedAppt));
+  await assertSucceeds(adminDb.collection("team_appointments").doc("appt_priya").set(pendingAppt));
+
+  // 5. Signed-in member can read APPROVED appointments via filtered query, cannot read PENDING or unfiltered list
+  await assertSucceeds(aliceDb.collection("team_appointments").where("status", "==", "APPROVED").get());
+  await assertSucceeds(aliceDb.collection("team_appointments").doc("appt_ankit").get());
+  await assertFails(aliceDb.collection("team_appointments").doc("appt_priya").get());
+  await assertFails(aliceDb.collection("team_appointments").get());
+
+  // 6. Admin approves pending appointment; createdAt remains immutable
+  await assertFails(
+    adminDb.collection("team_appointments").doc("appt_priya").update({
+      status: "APPROVED",
+      createdAt: pastDate(100),
+      updatedAt: pastDate(100),
+    })
+  );
+  await assertSucceeds(
+    adminDb.collection("team_appointments").doc("appt_priya").update({
+      status: "APPROVED",
+      updatedAt: pastDate(300),
+    })
+  );
+  await assertSucceeds(aliceDb.collection("team_appointments").doc("appt_priya").get());
+
+  // 7. Official Announcements: admin creates published & draft; client reads only published
+  const publishedAnnouncement = {
+    title: "🎉 Official Team Appointment Announcement",
+    introMessage: "We are pleased to announce the official team appointments at AnrivonTechX.",
+    formattedBody:
+      "We are pleased to announce the official team appointments at AnrivonTechX.\n\n- Founder & CEO – Ankit Gupta\n- Biotechnology Research Associate – Priya Nair",
+    announcementType: "AUTO_APPOINTMENT",
+    senderIdentity: "AnrivonTechX",
+    featuredMemberName: "Priya Nair",
+    featuredDesignation: "Biotechnology Research Associate",
+    featuredDepartment: "Biotechnology & Research",
+    appointedMembers: [
+      {
+        fullName: "Ankit Gupta",
+        initials: "AG",
+        designation: "Founder & CEO",
+        department: "Executive Leadership",
+        company: "AnrivonTechX",
+      },
+      {
+        fullName: "Priya Nair",
+        initials: "PN",
+        designation: "Biotechnology Research Associate",
+        department: "Biotechnology & Research",
+        company: "AnrivonTechX",
+      },
+    ],
+    announcementDate: "2026-12-06",
+    published: true,
+    dedupKey: "appt_priya_biotechnology_research_associate_approved",
+    recipientCount: 2,
+    createdAt: ts,
+    updatedAt: ts,
+  };
+
+  await assertFails(
+    aliceDb.collection("official_announcements").doc("ann_01").set(publishedAnnouncement)
+  );
+  await assertSucceeds(
+    adminDb.collection("official_announcements").doc("ann_01").set(publishedAnnouncement)
+  );
+  await assertSucceeds(
+    adminDb.collection("official_announcements").doc("ann_draft").set({
+      ...publishedAnnouncement,
+      published: false,
+      dedupKey: "draft_01",
+    })
+  );
+
+  // Member reads published announcements with filter; cannot list all or read draft; cannot delete
+  await assertSucceeds(
+    aliceDb.collection("official_announcements").where("published", "==", true).get()
+  );
+  await assertSucceeds(aliceDb.collection("official_announcements").doc("ann_01").get());
+  await assertFails(aliceDb.collection("official_announcements").doc("ann_draft").get());
+  await assertFails(aliceDb.collection("official_announcements").get());
+  await assertFails(aliceDb.collection("official_announcements").doc("ann_01").delete());
+
+  // 8. TEAM_APPOINTMENT notification delivery & per-user Read/Unread toggle
+  const teamNotifPayload = {
+    userId: ALICE_UID,
+    title: "🎉 Official Team Appointment Announcement",
+    body: "Priya Nair has been officially appointed as Biotechnology Research Associate in Biotechnology & Research at AnrivonTechX.",
+    category: "TEAM_APPOINTMENT",
+    read: false,
+    actionTarget: "ANNOUNCEMENTS",
+    announcementId: "ann_01",
+    memberName: "Priya Nair",
+    memberDepartment: "Biotechnology & Research",
+    memberDesignation: "Biotechnology Research Associate",
+    senderName: "AnrivonTechX",
+    dedupKey: "appt_priya_biotechnology_research_associate_approved",
+    createdAt: ts,
+  };
+
+  await assertSucceeds(
+    adminDb.collection("notifications").doc(`ta_ann_01_${ALICE_UID}`).set(teamNotifPayload)
+  );
+  await assertFails(bobDb.collection("notifications").doc(`ta_ann_01_${ALICE_UID}`).get());
+
+  // Alice toggles Read -> true and back -> false; cannot tamper with memberDesignation
+  await assertSucceeds(
+    aliceDb.collection("notifications").doc(`ta_ann_01_${ALICE_UID}`).update({ read: true })
+  );
+  await assertSucceeds(
+    aliceDb.collection("notifications").doc(`ta_ann_01_${ALICE_UID}`).update({ read: false })
+  );
+  await assertFails(
+    aliceDb.collection("notifications").doc(`ta_ann_01_${ALICE_UID}`).update({
+      read: true,
+      memberDesignation: "Tampered Role",
+    })
+  );
+
+  // Clean up
+  await assertSucceeds(adminDb.collection("official_announcements").doc("ann_01").delete());
+  await assertSucceeds(adminDb.collection("official_announcements").doc("ann_draft").delete());
+  await assertSucceeds(adminDb.collection("team_appointments").doc("appt_priya").delete());
+});
+
+test("Mobile (+91) OTP User Profiles: auto-registration with verified phone claims, anti-spoofing, and verified phone immutability", async () => {
+  const OTP_UID = "in91_9876543210";
+  const otpUserDb = testEnv
+    .authenticatedContext(OTP_UID, {
+      phone_number: "+919876543210",
+      phone_verified: true,
+      auth_method: "MOBILE_OTP",
+    })
+    .firestore();
+  const spoofUserDb = testEnv
+    .authenticatedContext("uid_spoofer", {
+      email: "spoofer@example.com",
+      email_verified: true,
+    })
+    .firestore();
+  const ts = pastDate();
+
+  // Verified Mobile OTP user auto-registers with blank email and verified +91 phone
+  await assertSucceeds(
+    otpUserDb.collection("users").doc(OTP_UID).set({
+      userId: OTP_UID,
+      fullName: "Vikram Verma",
+      email: "",
+      companyName: "",
+      phone: "+919876543210",
+      industry: "",
+      role: "CLIENT",
+      accountStatus: "ACTIVE",
+      authMethod: "MOBILE_OTP",
+      phoneVerified: true,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // User without matching phone_verified custom token claim CANNOT spoof phoneVerified=true
+  await assertFails(
+    spoofUserDb.collection("users").doc("uid_spoofer").set({
+      userId: "uid_spoofer",
+      fullName: "Spoofer",
+      email: "spoofer@example.com",
+      companyName: "",
+      phone: "+919876543210",
+      industry: "",
+      role: "CLIENT",
+      accountStatus: "ACTIVE",
+      authMethod: "MOBILE_OTP",
+      phoneVerified: true,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Mobile OTP user can update fullName & optional email, but CANNOT mutate verified phone number
+  await assertSucceeds(
+    otpUserDb.collection("users").doc(OTP_UID).update({
+      fullName: "Vikram Kumar Verma",
+      email: "vikram@anrivon.in",
+      updatedAt: pastDate(200),
+    })
+  );
+  await assertFails(
+    otpUserDb.collection("users").doc(OTP_UID).update({
+      phone: "+919999999999",
+      updatedAt: pastDate(100),
+    })
+  );
+
+  // Cleanup
+  await assertSucceeds(otpUserDb.collection("users").doc(OTP_UID).delete());
+});
+
+
+
 
 
 

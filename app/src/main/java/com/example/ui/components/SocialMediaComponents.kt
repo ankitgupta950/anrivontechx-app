@@ -28,7 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
@@ -160,7 +160,7 @@ fun SocialMediaConfig.toChannelItems(): List<SocialChannelItem> = listOf(
         launchUrl = buildWhatsAppLaunchUrl(),
         verified = whatsappVerified,
         accentColor = WhatsAppBrand,
-        icon = Icons.Filled.Chat
+        icon = Icons.AutoMirrored.Filled.Chat
     ),
 )
 
@@ -235,7 +235,7 @@ fun FloatingWhatsAppButton(
             }
     ) {
         Icon(
-            imageVector = Icons.Filled.Chat,
+            imageVector = Icons.AutoMirrored.Filled.Chat,
             contentDescription = "Chat on WhatsApp",
             modifier = Modifier.size(26.dp)
         )

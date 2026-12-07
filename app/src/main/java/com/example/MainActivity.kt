@@ -117,10 +117,12 @@ import com.example.data.AppLanguage
 import com.example.data.AppStrings
 import com.example.data.FirebaseConfigStatus
 import com.example.data.FirebaseService
+import com.example.data.IndianMobileValidator
 import com.example.data.LanguagePreferences
 import com.example.data.LocalAppLanguage
 import com.example.data.LocalNotificationHelper
 import com.example.data.LocalizedCopy
+import com.example.data.OtpSessionPreferences
 import com.example.data.SearchNavigationTarget
 import com.example.data.ThemePreference
 import com.example.data.ThemePreferences
@@ -128,6 +130,7 @@ import com.example.data.UiState
 import com.example.data.configureAppCheck
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.signOutUser
+import com.example.ui.components.AnrivonAuroraBackdrop
 import com.example.ui.components.AnrivonSplashScreen
 import com.example.ui.components.BackendErrorCard
 import com.example.ui.components.FloatingWhatsAppButton
@@ -148,7 +151,11 @@ import com.example.ui.screens.SolutionsSubTab
 import com.example.ui.theme.AnrivonTheme
 import com.example.ui.theme.SaasCyan
 import com.example.ui.theme.SaasCyanDeep
+import com.example.ui.theme.SaasCyanGlow
 import com.example.ui.theme.SaasGradients
+import com.example.ui.theme.SaasIndigo
+import com.example.ui.theme.SaasMagenta
+import com.example.ui.theme.SaasPink
 import com.example.ui.theme.SaasPurple
 import com.example.ui.theme.SaasRoyalBlue
 import com.example.ui.theme.StatusRose
@@ -331,13 +338,22 @@ private fun AnrivonAuthenticatedShell(
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
                 }
+                val resolvedPhone = user.phoneNumber.orEmpty()
+                    .ifBlank { OtpSessionPreferences.loadVerifiedPhoneE164(app) }
+                    .ifBlank { OtpSessionPreferences.derivePhoneFromUidIfMobileOtp(user.uid) }
+                val resolvedName = user.displayName.orEmpty()
+                    .ifBlank { OtpSessionPreferences.loadPendingDisplayName(app) }
+                val resolvedAuthMethod = OtpSessionPreferences.loadAuthMethod(app, user.uid)
                 AnrivonViewModel(
                     repository = FirebaseService.createRepository(app),
                     extRepository = FirebaseService.createExtendedRepository(app),
+                    teamAppointmentRepository = FirebaseService.createTeamAppointmentRepository(app),
                     currentUserId = user.uid,
                     currentUserEmail = user.email.orEmpty(),
-                    currentUserName = user.displayName.orEmpty(),
-                    isEmailVerified = user.isEmailVerified
+                    currentUserName = resolvedName,
+                    isEmailVerified = user.isEmailVerified,
+                    currentUserPhone = resolvedPhone,
+                    currentAuthMethod = resolvedAuthMethod
                 )
             }
         }
@@ -368,6 +384,8 @@ private fun AnrivonAuthenticatedShell(
     val projectsState by viewModel.projectsState.collectAsStateWithLifecycle()
     val employeesState by viewModel.employeesState.collectAsStateWithLifecycle()
     val notificationsState by viewModel.notificationsState.collectAsStateWithLifecycle()
+    val teamAppointmentsState by viewModel.teamAppointmentsState.collectAsStateWithLifecycle()
+    val officialAnnouncementsState by viewModel.officialAnnouncementsState.collectAsStateWithLifecycle()
     val unreadNotificationsCount by viewModel.unreadNotificationsCount.collectAsStateWithLifecycle()
     val activityLogsState by viewModel.activityLogsState.collectAsStateWithLifecycle()
     val deletionRequestsState by viewModel.deletionRequestsState.collectAsStateWithLifecycle()
@@ -395,6 +413,8 @@ private fun AnrivonAuthenticatedShell(
     var solutionsSubTab by rememberSaveable { mutableStateOf(SolutionsSubTab.SERVICES) }
     var engageSubTab by rememberSaveable { mutableStateOf(EngageSubTab.PRICING) }
     var portalSubTab by rememberSaveable { mutableStateOf(PortalSubTab.SOFTWARE) }
+    var selectedAnnouncementId by rememberSaveable { mutableStateOf<String?>(null) }
+    var liveInAppPushNotif by remember { mutableStateOf<com.example.data.NotificationItem?>(null) }
     var requestedAdminSubTab by remember { mutableStateOf<AdminSubTab?>(null) }
     var showGlobalSearch by rememberSaveable { mutableStateOf(false) }
     var showAccountMenu by remember { mutableStateOf(false) }
@@ -421,6 +441,8 @@ private fun AnrivonAuthenticatedShell(
     val projects = (projectsState as? UiState.Success)?.data.orEmpty()
     val employees = (employeesState as? UiState.Success)?.data.orEmpty()
     val notifications = (notificationsState as? UiState.Success)?.data.orEmpty()
+    val teamAppointments = (teamAppointmentsState as? UiState.Success)?.data.orEmpty()
+    val officialAnnouncements = (officialAnnouncementsState as? UiState.Success)?.data.orEmpty()
     val activityLogs = (activityLogsState as? UiState.Success)?.data.orEmpty()
     val deletionRequests = (deletionRequestsState as? UiState.Success)?.data.orEmpty()
     val demoRequests = (demoRequestsState as? UiState.Success)?.data.orEmpty()
@@ -445,14 +467,24 @@ private fun AnrivonAuthenticatedShell(
         )
     }
 
-    // Trigger local Android system notification when a genuinely new unread notification arrives mid-session
+    // Keep public HTTPS backend gateway URL synced for pre-login Mobile OTP auth after Admin saves it
+    val waSettings by whatsAppViewModel.botSettings.collectAsStateWithLifecycle()
+    LaunchedEffect(waSettings.backendGatewayUrl) {
+        val cleanUrl = waSettings.backendGatewayUrl.trim()
+        if (cleanUrl.startsWith("https://")) {
+            OtpSessionPreferences.saveGatewayBaseUrl(context, cleanUrl)
+        }
+    }
+
+    // Trigger local Android system notification + instant in-app banner when a genuinely new unread notification arrives mid-session
     var seenNotificationIds by remember { mutableStateOf<Set<String>?>(null) }
     LaunchedEffect(notifications) {
         val currentIds = notifications.map { it.id }.toSet()
         val previous = seenNotificationIds
         if (previous != null) {
-            notifications
+            val newlyArrived = notifications
                 .filter { !it.read && it.id.isNotBlank() && it.id !in previous }
+            newlyArrived
                 .take(2)
                 .forEach { fresh ->
                     LocalNotificationHelper.showAlertIfPermitted(
@@ -462,6 +494,12 @@ private fun AnrivonAuthenticatedShell(
                         body = fresh.body
                     )
                 }
+            val freshTeamBanner = newlyArrived.firstOrNull {
+                it.category == "TEAM_APPOINTMENT" || it.announcementId.isNotBlank()
+            }
+            if (freshTeamBanner != null) {
+                liveInAppPushNotif = freshTeamBanner
+            }
         }
         if (notificationsState is UiState.Success) {
             seenNotificationIds = currentIds
@@ -524,42 +562,50 @@ private fun AnrivonAuthenticatedShell(
         showAccountMenu = false
         signOutUser(
             credentialManager = credentialManager,
-            scope = scope
+            scope = scope,
+            context = context
         )
     }
 
     val resolvedDisplayName = userProfile?.fullName?.ifBlank { user.displayName.orEmpty() }
         ?: user.displayName.orEmpty()
-    val accountInitial = resolvedDisplayName.ifBlank { user.email.orEmpty() }
+    val resolvedContactSubtitle = user.email?.takeIf { it.isNotBlank() }
+        ?: userProfile?.phone?.takeIf { it.isNotBlank() }?.let { IndianMobileValidator.formatDisplay(it) }
+        ?: OtpSessionPreferences.derivePhoneFromUidIfMobileOtp(user.uid)
+            .takeIf { it.isNotBlank() }
+            ?.let { IndianMobileValidator.formatDisplay(it) }
+        ?: ""
+    val accountInitial = resolvedDisplayName.ifBlank { resolvedContactSubtitle }
         .trim()
-        .firstOrNull()
+        .firstOrNull { it.isLetterOrDigit() }
         ?.uppercaseChar()
         ?.toString()
         ?: "U"
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useDesktopSidebar = maxWidth >= 1040.dp
-        val useTabletRail = maxWidth in 700.dp..1039.dp
+    AnrivonAuroraBackdrop(isDarkTheme = isDarkTheme) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val useDesktopSidebar = maxWidth >= 1040.dp
+            val useTabletRail = maxWidth in 700.dp..1039.dp
 
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            floatingActionButton = {
-                if (currentTab != MainNavTab.ADMIN && currentTab != MainNavTab.AI_CHAT) {
-                    FloatingWhatsAppButton(
-                        socialConfig = socialMediaConfig,
-                        onLaunchUrl = openExternalUrl
-                    )
-                }
-            },
-            topBar = {
-                Column {
-                    TopAppBar(
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            titleContentColor = MaterialTheme.colorScheme.onSurface
-                        ),
+            Scaffold(
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets.safeDrawing,
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                floatingActionButton = {
+                    if (currentTab != MainNavTab.ADMIN && currentTab != MainNavTab.AI_CHAT) {
+                        FloatingWhatsAppButton(
+                            socialConfig = socialMediaConfig,
+                            onLaunchUrl = openExternalUrl
+                        )
+                    }
+                },
+                topBar = {
+                    Column {
+                        TopAppBar(
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                                titleContentColor = MaterialTheme.colorScheme.onSurface
+                            ),
                         title = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
@@ -645,8 +691,8 @@ private fun AnrivonAuthenticatedShell(
                             ) {
                                 Icon(
                                     imageVector = if (isDarkTheme) Icons.Filled.LightMode else Icons.Filled.DarkMode,
-                                    contentDescription = if (isDarkTheme) "Switch to Light Mode" else "Switch to Dark Mode",
-                                    tint = if (isDarkTheme) SaasCyan else SaasPurple
+                                    contentDescription = if (isDarkTheme) "Switch to Aurora Prism Mode" else "Switch to Cosmic Aurora Mode",
+                                    tint = if (isDarkTheme) SaasCyanGlow else SaasMagenta
                                 )
                             }
                             IconButton(
@@ -656,20 +702,20 @@ private fun AnrivonAuthenticatedShell(
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .size(32.dp)
+                                        .size(34.dp)
                                         .clip(CircleShape)
                                         .background(
                                             if (currentTab == MainNavTab.AI_CHAT) {
-                                                SaasGradients.primaryButton
+                                                SaasGradients.pinkMagenta
                                             } else {
-                                                SaasGradients.softSurfaceTint
+                                                SaasGradients.primaryButton
                                             }
                                         )
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.AutoAwesome,
                                         contentDescription = "Open AI Sales & Support Assistant",
-                                        tint = if (currentTab == MainNavTab.AI_CHAT) Color.White else SaasRoyalBlue,
+                                        tint = Color.White,
                                         modifier = Modifier.size(17.dp)
                                     )
                                 }
@@ -731,7 +777,7 @@ private fun AnrivonAuthenticatedShell(
                                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                                     ) {
                                         Text(
-                                            text = resolvedDisplayName.ifBlank { "Google Account" },
+                                            text = resolvedDisplayName.ifBlank { "AnrivonTechX Account" },
                                             style = MaterialTheme.typography.titleSmall,
                                             color = MaterialTheme.colorScheme.onSurface,
                                             fontWeight = FontWeight.Bold,
@@ -739,7 +785,7 @@ private fun AnrivonAuthenticatedShell(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = user.email.orEmpty(),
+                                            text = resolvedContactSubtitle,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
@@ -784,15 +830,89 @@ private fun AnrivonAuthenticatedShell(
                             }
                         }
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.5.dp)
+                            .background(SaasGradients.brandTri)
+                    )
+                    val bannerNotif = liveInAppPushNotif
+                    AnimatedVisibility(visible = bannerNotif != null) {
+                        if (bannerNotif != null) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                tonalElevation = 3.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("live_in_app_announcement_banner")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Notifications,
+                                        contentDescription = null,
+                                        tint = SaasRoyalBlue,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = bannerNotif.title,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        val sub = listOf(
+                                            bannerNotif.memberName,
+                                            bannerNotif.memberDesignation,
+                                            bannerNotif.memberDepartment
+                                        ).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { bannerNotif.body }
+                                        Text(
+                                            text = sub,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            if (bannerNotif.userId == user.uid && !bannerNotif.read) {
+                                                viewModel.markNotificationRead(bannerNotif.id)
+                                            }
+                                            selectedAnnouncementId = bannerNotif.announcementId.ifBlank { null }
+                                            portalSubTab = PortalSubTab.ANNOUNCEMENTS
+                                            currentTab = MainNavTab.PORTAL
+                                            liveInAppPushNotif = null
+                                        },
+                                        modifier = Modifier.testTag("live_banner_open_btn")
+                                    ) {
+                                        Text("Open", fontWeight = FontWeight.Bold)
+                                    }
+                                    TextButton(onClick = { liveInAppPushNotif = null }) {
+                                        Text("Dismiss")
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             },
             bottomBar = {
                 if (!useDesktopSidebar && !useTabletRail) {
                     Column {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.5.dp)
+                                .background(SaasGradients.brandTri)
+                        )
                         NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface,
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                             tonalElevation = 0.dp
                         ) {
                             navItems.forEach { tab ->
@@ -802,9 +922,9 @@ private fun AnrivonAuthenticatedShell(
                                     selected = selected,
                                     onClick = { currentTab = tab },
                                     colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = SaasRoyalBlue,
-                                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedIconColor = Color.White,
+                                        selectedTextColor = if (isDarkTheme) SaasCyanGlow else SaasIndigo,
+                                        indicatorColor = SaasPurple,
                                         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                                     ),
@@ -841,47 +961,62 @@ private fun AnrivonAuthenticatedShell(
                         currentTab = currentTab,
                         isAdmin = isAdmin,
                         unreadNotificationsCount = unreadNotificationsCount,
-                        userName = userProfile?.fullName?.ifBlank { user.displayName.orEmpty() }
-                            ?: user.displayName.orEmpty(),
-                        userEmail = user.email.orEmpty(),
+                        userName = resolvedDisplayName,
+                        userEmail = resolvedContactSubtitle,
                         strings = strings,
                         onSelectTab = { currentTab = it },
                         onOpenGlobalSearch = { showGlobalSearch = true },
                         onOpenAiChat = { currentTab = MainNavTab.AI_CHAT },
                         onSignOut = handleSignOut
                     )
-                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Box(
+                        modifier = Modifier
+                            .width(1.5.dp)
+                            .fillMaxHeight()
+                            .background(SaasGradients.brandTri)
+                    )
                 } else if (useTabletRail) {
-                    NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.fillMaxHeight()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .background(SaasGradients.sidebarGradient)
                     ) {
-                        Spacer(modifier = Modifier.height(12.dp))
-                        navItems.forEach { tab ->
-                            val selected = currentTab == tab
-                            val tabLabel = tab.localizedLabel(strings)
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = { currentTab = tab },
-                                colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = SaasRoyalBlue,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                ),
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tabLabel
-                                    )
-                                },
-                                label = { Text(tabLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                modifier = Modifier.testTag(tab.testTagName)
-                            )
+                        NavigationRail(
+                            containerColor = Color.Transparent,
+                            modifier = Modifier.fillMaxHeight()
+                        ) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            navItems.forEach { tab ->
+                                val selected = currentTab == tab
+                                val tabLabel = tab.localizedLabel(strings)
+                                NavigationRailItem(
+                                    selected = selected,
+                                    onClick = { currentTab = tab },
+                                    colors = NavigationRailItemDefaults.colors(
+                                        selectedIconColor = Color.White,
+                                        selectedTextColor = SaasCyanGlow,
+                                        indicatorColor = SaasMagenta.copy(alpha = 0.72f),
+                                        unselectedIconColor = Color.White.copy(alpha = 0.72f),
+                                        unselectedTextColor = Color.White.copy(alpha = 0.72f)
+                                    ),
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                            contentDescription = tabLabel
+                                        )
+                                    },
+                                    label = { Text(tabLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    modifier = Modifier.testTag(tab.testTagName)
+                                )
+                            }
                         }
                     }
-                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Box(
+                        modifier = Modifier
+                            .width(1.5.dp)
+                            .fillMaxHeight()
+                            .background(SaasGradients.brandTri)
+                    )
                 }
 
                 Box(
@@ -1030,6 +1165,10 @@ private fun AnrivonAuthenticatedShell(
                                     subscriptions = subscriptions,
                                     invoices = invoices,
                                     notifications = notifications,
+                                    officialAnnouncements = officialAnnouncements,
+                                    teamAppointments = teamAppointments,
+                                    selectedAnnouncementId = selectedAnnouncementId,
+                                    onSelectAnnouncementId = { selectedAnnouncementId = it },
                                     tickets = tickets,
                                     demoRequests = demoRequests,
                                     leads = leads,
@@ -1040,6 +1179,7 @@ private fun AnrivonAuthenticatedShell(
                                     onConfirmProjectDelivery = viewModel::confirmProjectDeliveryClient,
                                     onDeclineQuotation = viewModel::declineQuotationClient,
                                     onMarkNotificationRead = viewModel::markNotificationRead,
+                                    onToggleNotificationRead = viewModel::setNotificationReadState,
                                     onMarkAllNotificationsRead = viewModel::markAllNotificationsRead,
                                     onCreateTicket = viewModel::createSupportTicket,
                                     onCloseTicket = viewModel::closeSupportTicket,
@@ -1053,7 +1193,8 @@ private fun AnrivonAuthenticatedShell(
                                         viewModel.deleteAccountSelfService(reason) {
                                             signOutUser(
                                                 credentialManager = credentialManager,
-                                                scope = scope
+                                                scope = scope,
+                                                context = context
                                             )
                                         }
                                     },
@@ -1061,12 +1202,7 @@ private fun AnrivonAuthenticatedShell(
                                     onRequestDemo = { jumpToDemo(null) },
                                     onOpenExternalUrl = openExternalUrl,
                                     onFeedback = showFeedback,
-                                    onSignOut = {
-                                        signOutUser(
-                                            credentialManager = credentialManager,
-                                            scope = scope
-                                        )
-                                    }
+                                    onSignOut = handleSignOut
                                 )
 
                                 MainNavTab.ADMIN -> AdminDashboardScreen(
@@ -1116,6 +1252,13 @@ private fun AnrivonAuthenticatedShell(
                                     onPurgeDemoRecords = viewModel::purgeConfirmedDemoRecordsAdmin,
                                     onOpenExternalUrl = openExternalUrl,
                                     onFeedback = showFeedback,
+                                    teamAppointments = teamAppointments,
+                                    officialAnnouncements = officialAnnouncements,
+                                    onInitializeTeamRoster = viewModel::initializeOfficialTeamRosterAdmin,
+                                    onSaveTeamAppointment = viewModel::saveTeamAppointmentAdmin,
+                                    onApproveTeamAppointment = viewModel::approveTeamAppointmentAdmin,
+                                    onDeleteTeamAppointment = viewModel::deleteTeamAppointmentAdmin,
+                                    onPublishManualAnnouncement = viewModel::publishManualAnnouncementAdmin,
                                     whatsAppViewModel = whatsAppViewModel,
                                     requestedSubTab = requestedAdminSubTab,
                                     onRequestedSubTabConsumed = { requestedAdminSubTab = null }
@@ -1223,6 +1366,7 @@ private fun AnrivonAuthenticatedShell(
                 }
             )
         }
+        }
     }
 }
 
@@ -1240,11 +1384,11 @@ private fun DesktopSaasSidebar(
     onOpenAiChat: () -> Unit,
     onSignOut: () -> Unit
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surface,
+    Box(
         modifier = Modifier
-            .width(248.dp)
+            .width(256.dp)
             .fillMaxHeight()
+            .background(SaasGradients.sidebarGradient)
     ) {
         Column(
             modifier = Modifier
@@ -1252,11 +1396,11 @@ private fun DesktopSaasSidebar(
                 .padding(16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    color = Color.White.copy(alpha = 0.10f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
@@ -1265,19 +1409,19 @@ private fun DesktopSaasSidebar(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Search,
                             contentDescription = strings.globalSearchTitle,
-                            tint = SaasRoyalBlue,
+                            tint = SaasCyanGlow,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = strings.globalSearchTitle,
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = Color.White.copy(alpha = 0.88f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1285,10 +1429,11 @@ private fun DesktopSaasSidebar(
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "WORKSPACE",
+                    text = "ANRIVONTECHX CLOUD",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    color = SaasCyanGlow,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
                 navItems.forEach { tab ->
                     val selected = tab == currentTab
@@ -1302,19 +1447,19 @@ private fun DesktopSaasSidebar(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
-                            .saasInteractive(interactionSource, hoverScale = 1.015f, pressScale = 0.98f)
+                            .saasInteractive(interactionSource, hoverScale = 1.018f, pressScale = 0.98f)
                             .clip(shape)
                             .then(
                                 when {
                                     selected -> Modifier.background(SaasGradients.primaryButton)
-                                    isHovered -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+                                    isHovered -> Modifier.background(Color.White.copy(alpha = 0.12f))
                                     else -> Modifier
                                 }
                             )
                             .clickable(
                                 interactionSource = interactionSource,
                                 indication = androidx.compose.material3.ripple(
-                                    color = if (selected) Color.White else SaasRoyalBlue
+                                    color = if (selected) Color.White else SaasCyanGlow
                                 ),
                                 onClick = { onSelectTab(tab) }
                             )
@@ -1324,26 +1469,27 @@ private fun DesktopSaasSidebar(
                         Icon(
                             imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
                             contentDescription = tabLabel,
-                            tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (selected) Color.White else Color.White.copy(alpha = 0.78f),
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = tabLabel,
                             style = MaterialTheme.typography.labelLarge,
-                            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                            color = if (selected) Color.White else Color.White.copy(alpha = 0.88f),
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             modifier = Modifier.weight(1f)
                         )
                         if (tab == MainNavTab.PORTAL && unreadNotificationsCount > 0) {
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = if (selected) Color.White.copy(alpha = 0.24f) else StatusRose
+                                color = if (selected) Color.White.copy(alpha = 0.25f) else SaasPink
                             ) {
                                 Text(
                                     text = "$unreadNotificationsCount",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color.White,
+                                    fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                 )
                             }
@@ -1352,14 +1498,12 @@ private fun DesktopSaasSidebar(
                 }
 
                 if (isAdmin && currentTab != MainNavTab.AI_CHAT) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        border = BorderStroke(1.dp, SaasPurple.copy(alpha = 0.25f)),
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
+                            .background(SaasGradients.pinkMagenta)
                             .clickable(onClick = onOpenAiChat)
                     ) {
                         Row(
@@ -1369,14 +1513,14 @@ private fun DesktopSaasSidebar(
                             Icon(
                                 imageVector = Icons.Filled.AutoAwesome,
                                 contentDescription = null,
-                                tint = SaasPurple,
+                                tint = Color.White,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = "AI Sales Assistant",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                color = Color.White,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -1385,23 +1529,24 @@ private fun DesktopSaasSidebar(
             }
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shape = RoundedCornerShape(18.dp),
+                color = Color.White.copy(alpha = 0.10f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
-                        text = userName.ifBlank { "Partner" },
+                        text = userName.ifBlank { "AnrivonTechX Member" },
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = userEmail,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = SaasCyanGlow,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1415,14 +1560,14 @@ private fun DesktopSaasSidebar(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Logout,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
+                            tint = Color(0xFFFF80AB),
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.sign_out),
-                            color = MaterialTheme.colorScheme.error,
-                            fontWeight = FontWeight.SemiBold
+                            color = Color(0xFFFF80AB),
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }

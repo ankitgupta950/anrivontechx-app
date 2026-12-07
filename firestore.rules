@@ -71,16 +71,19 @@ service cloud.firestore {
 
     function isValidUserProfile(data) {
       return data.keys().hasAll(['userId', 'fullName', 'email', 'companyName', 'phone', 'industry', 'role', 'accountStatus', 'createdAt', 'updatedAt']) &&
-             data.keys().hasOnly(['userId', 'fullName', 'email', 'companyName', 'phone', 'industry', 'role', 'accountStatus', 'consentAccepted', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'fullName', 'email', 'companyName', 'phone', 'industry', 'role', 'accountStatus', 'consentAccepted', 'authMethod', 'phoneVerified', 'createdAt', 'updatedAt']) &&
              isValidId(data.userId) &&
              data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
-             data.email is string && data.email.size() >= 3 && data.email.size() <= 150 &&
+             data.email is string && data.email.size() <= 150 &&
              data.companyName is string && data.companyName.size() <= 120 &&
              data.phone is string && data.phone.size() <= 30 &&
+             (data.email.size() >= 3 || data.phone.size() >= 10) &&
              data.industry is string && data.industry.size() <= 80 &&
              data.role in ['CLIENT', 'STAFF', 'SUPER_ADMIN'] &&
              data.accountStatus in ['ACTIVE', 'SUSPENDED'] &&
              (!('consentAccepted' in data) || data.consentAccepted is bool) &&
+             (!('authMethod' in data) || data.authMethod in ['GOOGLE', 'MOBILE_OTP']) &&
+             (!('phoneVerified' in data) || data.phoneVerified is bool) &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
@@ -273,13 +276,23 @@ service cloud.firestore {
 
     function isValidNotification(data) {
       return data.keys().hasAll(['userId', 'title', 'body', 'category', 'read', 'actionTarget', 'createdAt']) &&
-             data.keys().hasOnly(['userId', 'title', 'body', 'category', 'read', 'actionTarget', 'createdAt']) &&
+             data.keys().hasOnly([
+               'userId', 'title', 'body', 'category', 'read', 'actionTarget',
+               'announcementId', 'memberName', 'memberDepartment', 'memberDesignation', 'senderName', 'dedupKey',
+               'createdAt'
+             ]) &&
              (data.userId == 'ALL_CLIENTS' || isValidId(data.userId)) &&
              data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
              data.body is string && data.body.size() >= 2 && data.body.size() <= 1000 &&
-             data.category in ['LEAD', 'PROJECT', 'INVOICE', 'PAYMENT', 'SUPPORT', 'ANNOUNCEMENT', 'QUOTATION'] &&
+             data.category in ['LEAD', 'PROJECT', 'INVOICE', 'PAYMENT', 'SUPPORT', 'ANNOUNCEMENT', 'TEAM_APPOINTMENT', 'QUOTATION'] &&
              data.read is bool &&
              data.actionTarget is string && data.actionTarget.size() <= 60 &&
+             (!('announcementId' in data) || (data.announcementId is string && data.announcementId.size() <= 128)) &&
+             (!('memberName' in data) || (data.memberName is string && data.memberName.size() <= 100)) &&
+             (!('memberDepartment' in data) || (data.memberDepartment is string && data.memberDepartment.size() <= 80)) &&
+             (!('memberDesignation' in data) || (data.memberDesignation is string && data.memberDesignation.size() <= 100)) &&
+             (!('senderName' in data) || (data.senderName is string && data.senderName.size() <= 80)) &&
+             (!('dedupKey' in data) || (data.dedupKey is string && data.dedupKey.size() <= 128)) &&
              isValidTimestamp(data.createdAt);
     }
 
@@ -470,6 +483,60 @@ service cloud.firestore {
              isValidTimestamp(data.updatedAt);
     }
 
+    function isValidTeamAppointment(data) {
+      return data.keys().hasAll([
+               'fullName', 'initials', 'designation', 'department', 'company',
+               'status', 'displayOrder', 'appointedDate', 'approvedByBrand',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'fullName', 'initials', 'designation', 'department', 'company',
+               'status', 'displayOrder', 'appointedDate', 'approvedByBrand',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+             data.initials is string && data.initials.size() >= 1 && data.initials.size() <= 4 &&
+             data.designation is string && data.designation.size() >= 2 && data.designation.size() <= 100 &&
+             data.department is string && data.department.size() >= 2 && data.department.size() <= 80 &&
+             data.company is string && data.company.size() >= 2 && data.company.size() <= 80 &&
+             data.status in ['APPROVED', 'PENDING', 'INACTIVE'] &&
+             data.displayOrder is int && data.displayOrder >= 0 && data.displayOrder <= 1000 &&
+             data.appointedDate is string && data.appointedDate.size() >= 4 && data.appointedDate.size() <= 40 &&
+             data.approvedByBrand is string && data.approvedByBrand.size() >= 2 && data.approvedByBrand.size() <= 80 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidOfficialAnnouncement(data) {
+      return data.keys().hasAll([
+               'title', 'introMessage', 'formattedBody', 'announcementType', 'senderIdentity',
+               'featuredMemberName', 'featuredDesignation', 'featuredDepartment',
+               'appointedMembers', 'announcementDate', 'published', 'dedupKey',
+               'recipientCount', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'title', 'introMessage', 'formattedBody', 'announcementType', 'senderIdentity',
+               'featuredMemberName', 'featuredDesignation', 'featuredDepartment',
+               'appointedMembers', 'announcementDate', 'published', 'dedupKey',
+               'recipientCount', 'createdAt', 'updatedAt'
+             ]) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+             data.introMessage is string && data.introMessage.size() >= 2 && data.introMessage.size() <= 500 &&
+             data.formattedBody is string && data.formattedBody.size() >= 2 && data.formattedBody.size() <= 4000 &&
+             data.announcementType in ['AUTO_APPOINTMENT', 'MANUAL_ANNOUNCEMENT'] &&
+             data.senderIdentity is string && data.senderIdentity.size() >= 2 && data.senderIdentity.size() <= 80 &&
+             data.featuredMemberName is string && data.featuredMemberName.size() <= 100 &&
+             data.featuredDesignation is string && data.featuredDesignation.size() <= 100 &&
+             data.featuredDepartment is string && data.featuredDepartment.size() <= 80 &&
+             data.appointedMembers is list && data.appointedMembers.size() <= 40 &&
+             data.announcementDate is string && data.announcementDate.size() >= 4 && data.announcementDate.size() <= 40 &&
+             data.published is bool &&
+             data.dedupKey is string && data.dedupKey.size() >= 2 && data.dedupKey.size() <= 128 &&
+             data.recipientCount is int && data.recipientCount >= 0 && data.recipientCount <= 100000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
     // --- COLLECTION RULES ---
 
     // 1. Admins registry (no public admin registration!)
@@ -499,7 +566,19 @@ service cloud.firestore {
                        incoming().userId == userId &&
                        (
                          isAdmin() ||
-                         (request.auth.uid == userId && incoming().role == 'CLIENT' && incoming().accountStatus == 'ACTIVE')
+                         (
+                           request.auth.uid == userId &&
+                           incoming().role == 'CLIENT' &&
+                           incoming().accountStatus == 'ACTIVE' &&
+                           (
+                             !('phoneVerified' in incoming()) ||
+                             incoming().phoneVerified == false ||
+                             (
+                               request.auth.token.phone_verified == true &&
+                               request.auth.token.phone_number == incoming().phone
+                             )
+                           )
+                         )
                        );
       allow update: if isSignedIn() && isValidId(userId) && isValidUserProfile(incoming()) &&
                        incoming().userId == existing().userId &&
@@ -510,7 +589,10 @@ service cloud.firestore {
                            request.auth.uid == userId &&
                            incoming().role == existing().role &&
                            incoming().accountStatus == existing().accountStatus &&
-                           incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'companyName', 'phone', 'industry', 'consentAccepted', 'updatedAt'])
+                           (!('authMethod' in existing()) || incoming().authMethod == existing().authMethod) &&
+                           (!('phoneVerified' in existing()) || incoming().phoneVerified == existing().phoneVerified) &&
+                           (!('authMethod' in existing()) || existing().authMethod != 'MOBILE_OTP' || incoming().phone == existing().phone) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'companyName', 'phone', 'industry', 'consentAccepted', 'updatedAt'])
                          )
                        );
       allow delete: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
@@ -770,6 +852,26 @@ service cloud.firestore {
       allow update: if isSignedIn() && isValidId(entryId) && isValidWhatsAppKnowledgeEntry(incoming()) &&
                        incoming().createdAt == existing().createdAt && isAdmin();
       allow delete: if isSignedIn() && isValidId(entryId) && isAdmin();
+    }
+
+    // 19. Official Team Appointments (Admin-approved roster; zero personal phone/PII; read-only for signed-in members)
+    match /team_appointments/{appointmentId} {
+      allow get: if isSignedIn() && isValidId(appointmentId) && (existing().status == 'APPROVED' || isAdmin());
+      allow list: if isSignedIn() && (existing().status == 'APPROVED' || isAdmin());
+      allow create: if isSignedIn() && isValidId(appointmentId) && isValidTeamAppointment(incoming()) && isAdmin();
+      allow update: if isSignedIn() && isValidId(appointmentId) && isValidTeamAppointment(incoming()) &&
+                       incoming().createdAt == existing().createdAt && isAdmin();
+      allow delete: if isSignedIn() && isValidId(appointmentId) && isAdmin();
+    }
+
+    // 20. Official Team Appointment Announcements & History (Admin-published; signed-in members read published)
+    match /official_announcements/{announcementId} {
+      allow get: if isSignedIn() && isValidId(announcementId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (existing().published == true || isAdmin());
+      allow create: if isSignedIn() && isValidId(announcementId) && isValidOfficialAnnouncement(incoming()) && isAdmin();
+      allow update: if isSignedIn() && isValidId(announcementId) && isValidOfficialAnnouncement(incoming()) &&
+                       incoming().createdAt == existing().createdAt && isAdmin();
+      allow delete: if isSignedIn() && isValidId(announcementId) && isAdmin();
     }
   }
 }

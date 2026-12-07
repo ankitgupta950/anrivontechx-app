@@ -82,18 +82,22 @@ import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.ui.theme.DisplayFontFamily
 import com.example.ui.theme.SaasCyan
+import com.example.ui.theme.SaasCyanGlow
 import com.example.ui.theme.SaasCyanLight
 import com.example.ui.theme.SaasGradients
+import com.example.ui.theme.SaasIndigo
+import com.example.ui.theme.SaasMagenta
+import com.example.ui.theme.SaasPink
 import com.example.ui.theme.SaasPurple
 import com.example.ui.theme.SaasRoyalBlue
 import kotlinx.coroutines.delay
 
-private val AuthObsidianTop = Color(0xFF040A18)
-private val AuthObsidianMid = Color(0xFF0A1633)
-private val AuthObsidianBottom = Color(0xFF020617)
-private val GoogleButtonSurface = Color(0xFFFFFFFF)
-private val GoogleButtonLabel = Color(0xFF1F2937)
-private val GoogleButtonBorder = Color(0xFFD1D5DB)
+private val AuthObsidianTop = Color(0xFF070620)
+private val AuthObsidianMid = Color(0xFF140D42)
+private val AuthObsidianBottom = Color(0xFF1E093E)
+private val GoogleButtonSurface = Color(0xFFF5F3FF)
+private val GoogleButtonLabel = Color(0xFF130F3A)
+private val GoogleButtonBorder = Color(0xFFC4B5FD)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -142,6 +146,23 @@ fun AuthScreen(
         )
     }
 
+    val handleMobileOtpVerified: (com.example.data.OtpVerifyResponse, String) -> Unit = { verifyResult, fullName ->
+        authUiState = GoogleAuthUiState.Loading
+        signInWithMobileOtpCustomToken(
+            context = context,
+            verifyResult = verifyResult,
+            optionalFullName = fullName,
+            onAuthSuccess = {
+                authUiState = GoogleAuthUiState.Idle
+                onAuthSuccess()
+            },
+            onAuthError = { msg ->
+                authUiState = GoogleAuthUiState.Error(msg)
+            },
+            scope = scope,
+        )
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -153,23 +174,30 @@ fun AuthScreen(
             .drawBehind {
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(SaasRoyalBlue.copy(alpha = 0.42f), Color.Transparent),
-                        center = Offset(size.width * 0.14f, size.height * 0.12f),
+                        colors = listOf(SaasIndigo.copy(alpha = 0.50f), Color.Transparent),
+                        center = Offset(size.width * 0.12f, size.height * 0.10f),
+                        radius = size.maxDimension * 0.50f
+                    )
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(SaasMagenta.copy(alpha = 0.38f), Color.Transparent),
+                        center = Offset(size.width * 0.88f, size.height * 0.22f),
+                        radius = size.maxDimension * 0.45f
+                    )
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(SaasPink.copy(alpha = 0.30f), Color.Transparent),
+                        center = Offset(size.width * 0.16f, size.height * 0.78f),
+                        radius = size.maxDimension * 0.44f
+                    )
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(SaasCyan.copy(alpha = 0.32f), Color.Transparent),
+                        center = Offset(size.width * 0.82f, size.height * 0.86f),
                         radius = size.maxDimension * 0.48f
-                    )
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(SaasPurple.copy(alpha = 0.34f), Color.Transparent),
-                        center = Offset(size.width * 0.88f, size.height * 0.24f),
-                        radius = size.maxDimension * 0.42f
-                    )
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(SaasCyan.copy(alpha = 0.24f), Color.Transparent),
-                        center = Offset(size.width * 0.50f, size.height * 0.86f),
-                        radius = size.maxDimension * 0.46f
                     )
                 )
             }
@@ -210,6 +238,7 @@ fun AuthScreen(
                         AuthSignInCard(
                             authUiState = authUiState,
                             onSignInClick = triggerGoogleSignIn,
+                            onMobileOtpVerified = handleMobileOtpVerified,
                             modifier = Modifier.weight(0.9f)
                         )
                     }
@@ -225,7 +254,8 @@ fun AuthScreen(
                         Spacer(modifier = Modifier.height(26.dp))
                         AuthSignInCard(
                             authUiState = authUiState,
-                            onSignInClick = triggerGoogleSignIn
+                            onSignInClick = triggerGoogleSignIn,
+                            onMobileOtpVerified = handleMobileOtpVerified
                         )
                         Spacer(modifier = Modifier.height(20.dp))
                         Row(
@@ -488,6 +518,7 @@ private fun AuthBrandStoryColumn(
 private fun AuthSignInCard(
     authUiState: GoogleAuthUiState,
     onSignInClick: () -> Unit,
+    onMobileOtpVerified: (com.example.data.OtpVerifyResponse, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isCheckingSession = authUiState is GoogleAuthUiState.CheckingSession
@@ -495,47 +526,65 @@ private fun AuthSignInCard(
     val errorMessage = (authUiState as? GoogleAuthUiState.Error)?.message
     val isCancelled = authUiState is GoogleAuthUiState.Cancelled
 
-    Card(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, SaasCyan.copy(alpha = 0.25f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 16.dp),
+    val cardShape = RoundedCornerShape(26.dp)
+    Surface(
+        shape = cardShape,
+        color = Color.Transparent,
+        border = BorderStroke(
+            width = 1.2.dp,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    SaasCyanGlow.copy(alpha = 0.55f),
+                    SaasPurple.copy(alpha = 0.48f),
+                    SaasPink.copy(alpha = 0.55f)
+                )
+            )
+        ),
+        shadowElevation = 18.dp,
         modifier = modifier
             .fillMaxWidth()
+            .clip(cardShape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f),
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                    )
+                )
+            )
             .testTag("auth_sign_in_card")
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Signature Royal Blue -> Purple -> Cyan top accent bar
+            // Signature Cyan -> Royal Blue -> Electric Purple -> Magenta top glow bar
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(4.dp)
+                    .height(5.dp)
                     .background(SaasGradients.brandTri)
             )
             Column(
-                modifier = Modifier.padding(26.dp),
+                modifier = Modifier.padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                    border = BorderStroke(1.dp, SaasRoyalBlue.copy(alpha = 0.25f))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(SaasGradients.primaryButton)
+                        .padding(horizontal = 13.dp, vertical = 6.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Filled.VerifiedUser,
                             contentDescription = null,
-                            tint = SaasRoyalBlue,
+                            tint = Color.White,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.auth_provider_badge),
                             style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = Color.White,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -560,8 +609,41 @@ private fun AuthSignInCard(
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
+                // 1. Indian (+91) Mobile Number OTP Registration & Login
+                MobileOtpAuthSection(
+                    onVerifiedSuccess = onMobileOtpVerified,
+                    isExternalAuthBusy = isLoading || isCheckingSession,
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Divider between Mobile OTP (+91) and Google Sign-In
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HorizontalDivider(
+                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                    Text(
+                        text = stringResource(R.string.auth_or_divider),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // 2. Interactive Google Sign-In (Credential Manager — always 1-tap visible)
                 GoogleSignInButton(
                     isLoading = isLoading,
                     isCheckingSession = isCheckingSession,
@@ -682,7 +764,7 @@ private fun AuthTrustBadge(icon: ImageVector, label: String) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = SaasRoyalBlue,
+            tint = SaasCyanGlow,
             modifier = Modifier.size(15.dp)
         )
         Spacer(modifier = Modifier.width(4.dp))
@@ -702,23 +784,26 @@ private fun AuthMiniCard(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = Color.White.copy(alpha = 0.08f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+        shape = RoundedCornerShape(18.dp),
+        color = Color.White.copy(alpha = 0.09f),
+        border = BorderStroke(
+            1.dp,
+            Brush.linearGradient(listOf(SaasCyanGlow.copy(alpha = 0.42f), SaasPink.copy(alpha = 0.38f)))
+        ),
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(SaasCyan.copy(alpha = 0.18f))
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(SaasGradients.pinkMagenta)
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = SaasCyanLight,
+                    tint = Color.White,
                     modifier = Modifier.size(19.dp)
                 )
             }
@@ -726,13 +811,14 @@ private fun AuthMiniCard(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
-                color = Color.White
+                color = Color.White,
+                fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.76f)
+                color = Color.White.copy(alpha = 0.80f)
             )
         }
     }

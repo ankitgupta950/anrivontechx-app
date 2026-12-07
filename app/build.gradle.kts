@@ -20,11 +20,6 @@ android {
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-    // Public, non-secret HTTPS URL of the deployed AnrivonTechX WhatsApp Backend Gateway
-    // (backend/whatsapp-webhook/index.js). Permanent Meta credentials stay strictly server-side.
-    val gatewayUrl = (System.getenv("WHATSAPP_BACKEND_BASE_URL") ?: "").trim()
-    buildConfigField("String", "WHATSAPP_BACKEND_BASE_URL", "\"$gatewayUrl\"")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -99,6 +94,18 @@ secrets {
   ignoreList.add("WHATSAPP_APP_SECRET")
   ignoreList.add("WHATSAPP_WEBHOOK_BASE_URL")
   ignoreList.add("FIREBASE_SERVICE_ACCOUNT_JSON")
+  ignoreList.add("FIREBASE_SERVICE_ACCOUNT_CLIENT_EMAIL")
+  ignoreList.add("FIREBASE_SERVICE_ACCOUNT_PRIVATE_KEY")
+  ignoreList.add("SMS_PROVIDER")
+  ignoreList.add("OTP_HASH_PEPPER")
+  ignoreList.add("MSG91_AUTH_KEY")
+  ignoreList.add("MSG91_TEMPLATE_ID")
+  ignoreList.add("TWILIO_ACCOUNT_SID")
+  ignoreList.add("TWILIO_AUTH_TOKEN")
+  ignoreList.add("TWILIO_FROM_NUMBER")
+  ignoreList.add("FAST2SMS_API_KEY")
+  ignoreList.add("FAST2SMS_SENDER_ID")
+  ignoreList.add("FAST2SMS_DLT_TEMPLATE_ID")
   ignoreList.add("GEMINI_API_KEY")
 }
 

@@ -29,6 +29,8 @@ data class UserProfile(
     val role: String = "CLIENT",
     val accountStatus: String = "ACTIVE",
     val consentAccepted: Boolean = false,
+    val authMethod: String = "GOOGLE",
+    val phoneVerified: Boolean = false,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )
@@ -306,6 +308,12 @@ data class NotificationItem(
     val category: String = "ANNOUNCEMENT",
     val read: Boolean = false,
     val actionTarget: String = "",
+    val announcementId: String = "",
+    val memberName: String = "",
+    val memberDepartment: String = "",
+    val memberDesignation: String = "",
+    val senderName: String = "",
+    val dedupKey: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
 )
 
